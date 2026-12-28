@@ -29,6 +29,11 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Added
+
+- **`platform/`**: the new multi-project product, phase 1. Separate code, database and release notes: see `platform/README.md`
+  and `platform/CHANGELOG.md`. Nothing in ETS uses it.
+
 ### Fixed
 
 - **Frontend / Mobile**: the archive error codes `already_archived`, `not_archived`, `department_archived` and

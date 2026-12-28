@@ -1,0 +1,25 @@
+import { createApp } from './app.js';
+import { assertConfig, config } from './config.js';
+import { migrate } from './db/migrate.js';
+import { pool } from './db/pool.js';
+import { logger } from './services/logs.js';
+import { dummyHash } from './services/passwords.js';
+
+assertConfig();
+await migrate({ log: m => logger.info(m) });
+await dummyHash();                                      // so the first unknown username is not slower than the rest
+
+const server = createApp().listen(config.port, config.host, () => logger.info(`listening on http://${config.host}:${config.port}`));
+setInterval(() => pool.query(`DELETE FROM sessions WHERE expires_at < now() - interval '30 days'`)
+  .catch(e => logger.warn({ err: e.message }, 'session cleanup failed')), 3600_000).unref();
+
+let stopping = false;
+for (const sig of ['SIGTERM', 'SIGINT']) {
+  process.on(sig, () => {
+    if (stopping) return;
+    stopping = true;
+    logger.info(`${sig}: stopping`);
+    server.close(() => pool.end().then(() => process.exit(0)));
+    setTimeout(() => process.exit(0), 10_000).unref();
+  });
+}

@@ -1,0 +1,25 @@
+# /etc/systemd/system/pmp.service
+[Unit]
+Description=Software projects management platform API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=pmp
+WorkingDirectory=/opt/pmp/backend
+Environment=PMP_ENV_FILE=/etc/pmp/pmp.env
+ExecStart=/usr/bin/node src/server.js
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

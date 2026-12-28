@@ -1,0 +1,100 @@
+import { useState } from 'react';
+import { Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
+import { Area, Bar, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
+import { useI18n } from '../i18n/index.jsx';
+import { api } from '../lib/api.js';
+import { AuditList } from './Audit.jsx';
+import Members from './Members.jsx';
+import Structure from './Structure.jsx';
+import Tasks from './Tasks.jsx';
+
+const STATUSES = ['planning', 'active', 'on_hold', 'done', 'archived'];
+const LEVELS = ['group', 'component', 'task'];
+
+export default function Project() {
+  const { id } = useParams();
+  const { t, nm, lang } = useI18n();
+  const state = useLoad(() => api.get(`/projects/${encodeURIComponent(id)}`), [id]);
+  return (
+    <Loaded state={state}>{d => {
+      const p = d.project, can = x => d.permissions.includes(x);
+      const ctx = { ...d, id, url: `/projects/${p.id}`, reload: state.reload, can, editable: p.status !== 'archived',
+        level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
+      const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['members', 'members']] : []),
+        ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
+      return (
+        <>
+          <div className="project-head"><h1>{nm(p)}</h1><bdi className="code">{p.code}</bdi><ProjectStatus status={p.status} /><Tag>{t('role_' + d.role)}</Tag></div>
+          {!ctx.editable && <p className="notice">{t('project_readonly')}</p>}
+          <nav className="tabs" aria-label={nm(p)}>{tabs.map(([to, l]) => <NavLink key={to} to={`/projects/${id}${to && '/' + to}`} end={!to}>{l === 'task' ? ctx.level('task') : t(l)}</NavLink>)}</nav>
+          <Routes>
+            <Route index element={<Overview p={ctx} />} />
+            {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}
+            {can('task.view') && <Route path="tasks" element={<Tasks p={ctx} />} />}
+            {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
+            {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}
+            {can('project.manage') && <Route path="settings" element={<Settings key={p.status} p={ctx} />} />}
+            <Route path="*" element={<Navigate to={`/projects/${id}`} replace />} />
+          </Routes>
+        </>
+      );
+    }}</Loaded>
+  );
+}
+
+function Overview({ p }) {
+  const { t, nm, day } = useI18n();
+  const groups = p.groups.filter(g => !g.archived_at);
+  return (
+    <div className="overview">
+      <section className="card summary">
+        <h2>{t('progress')}</h2>
+        <p className="big"><Pct value={p.pct} /></p>
+        <Bar value={p.pct} label={t('progress')} />
+        {p.tasks !== undefined && <p className="muted">{t('done_of', { done: p.done, total: p.tasks })}</p>}
+        <dl><dt>{t('start_date')}</dt><dd>{day(p.project.start_date)}</dd><dt>{t('due_date')}</dt><dd>{day(p.project.due_date)}</dd>
+          {p.test_counts && ['passed', 'failed', 'retest', 'not_tested'].map(s => [<dt key={s}>{t('test_' + s)}</dt>, <dd key={s + 'n'} className="num">{p.test_counts[s] ?? 0}</dd>])}</dl>
+        {p.role === 'client' && <p className="muted small">{t('client_note')}</p>}
+      </section>
+      <section className="card">
+        <h2>{p.level('group')}</h2>
+        {groups.length ? <ul className="bars">{groups.map(g => <li key={g.id}><span className="row between"><span>{nm(g)}</span><Pct value={g.pct} /></span><Bar value={g.pct} label={nm(g)} /></li>)}</ul>
+          : <p className="muted">{t('no_progress')}</p>}
+        {p.project.description && <><h2>{t('description')}</h2><p className="pre">{p.project.description}</p></>}
+      </section>
+    </div>
+  );
+}
+
+function Settings({ p }) {
+  const { t } = useI18n(), { show } = useToast();
+  const { id, created_at, ...initial } = p.project;
+  const [f, set] = useState(initial);
+  const on = k => v => set({ ...f, [k]: v });
+  const locked = !p.editable;
+  return (
+    <section className="card narrow">
+      <Form onSubmit={async () => {
+        await api.patch(p.url, locked ? { status: f.status } : f);
+        show(t('saved'));
+        await p.reload();
+      }}>
+        <Select label={t('status')} value={f.status} onChange={on('status')} options={STATUSES.map(s => [s, t('status_' + s)])} />
+        <fieldset disabled={locked} className="plain">
+          <Input label={t('name_ar')} dir="rtl" required value={f.name_ar} onChange={on('name_ar')} />
+          <Input label={t('name_en')} dir="ltr" required value={f.name_en} onChange={on('name_en')} />
+          <Input label={t('project_code')} hint={t('code_hint')} dir="ltr" required maxLength={20} value={f.code} onChange={on('code')} />
+          <div className="two-col tight">
+            <Input label={t('start_date')} type="date" value={f.start_date} onChange={on('start_date')} />
+            <Input label={t('due_date')} type="date" value={f.due_date} onChange={on('due_date')} />
+          </div>
+          <Area label={t('description')} value={f.description} onChange={on('description')} />
+          <h2>{t('level_names')}</h2><p className="muted">{t('level_names_hint')}</p>
+          {LEVELS.map(l => <div className="two-col tight" key={l}>{['ar', 'en'].map(x => (
+            <Input key={x} label={`${t(l)} ${t('in_' + x)}`} maxLength={40} dir={x === 'ar' ? 'rtl' : 'ltr'} value={f.labels[`${l}_${x}`]} onChange={v => set({ ...f, labels: { ...f.labels, [`${l}_${x}`]: v } })} />
+          ))}</div>)}
+        </fieldset>
+      </Form>
+    </section>
+  );
+}

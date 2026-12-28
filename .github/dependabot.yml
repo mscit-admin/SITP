@@ -25,6 +25,28 @@ updates:
       frontend-patch-minor:
         update-types: [minor, patch]
 
+  - package-ecosystem: npm
+    directory: /platform/backend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      platform-backend-patch-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /platform/frontend
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      platform-frontend-patch-minor:
+        update-types: [minor, patch]
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

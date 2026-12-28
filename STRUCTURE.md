@@ -14,6 +14,8 @@ ets/
 │   ├── android.yml                ETS Alerts (android/): build, tests, lint, APK, signed release on android-v* tags
 │   └── mobile.yml                 Mobile app (mobile/): typecheck, lint, jest, expo prebuild, debug-signed APK artifact
 │
+├── platform/                      The new multi-project product (independent of ETS; own README, CHANGELOG, docs and tests)
+│
 ├── reference/
 │   └── erp-tracker-original.html  The original single-file tracker (source of the catalog and legacy data)
 │
