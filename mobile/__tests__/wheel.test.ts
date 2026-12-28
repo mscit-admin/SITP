@@ -71,13 +71,13 @@ describe('wheel segments (department-driven, shared erpModules.js)', () => {
       { ...dept('b', 20), wheel_order: 1 },
       { ...dept('c', 30), wheel_show: false },
     ] as any;
-    const segs = wheelSegments(custom, {});
+    const segs = wheelSegments(custom, { fullScope: true });
     expect(segs.map(s => s.key)).toEqual(['b', 'a']);               // ordered by wheel_order; c is hidden
     expect(segs.find(s => s.key === 'a')?.name_en).toBe('Second');  // label override
     expect(segs.find(s => s.key === 'c')).toBeUndefined();          // hidden from the wheel
   });
   it('a long two-word wheel label wraps onto two balanced lines', () => {
-    const segs = wheelSegments([{ ...dept('x', 50), wheel_label_ar: 'المبيعات والتسويق' }] as any, {});
+    const segs = wheelSegments([{ ...dept('x', 50), wheel_label_ar: 'المبيعات والتسويق' }] as any, { fullScope: true });
     expect(segs[0].lines_ar).toEqual(['المبيعات', 'والتسويق']);
   });
   it('legacy STANDARD_MODULES data + linesOf stay available for the move pickers', () => {

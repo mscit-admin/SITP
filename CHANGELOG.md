@@ -29,6 +29,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+### Fixed
+
+- **Frontend / Mobile**: the archive error codes `already_archived`, `not_archived`, `department_archived` and
+  `application_archived` now have Arabic and English messages instead of the generic error.
+- **Tests**: `mobile/__tests__/wheel.test.ts` passes the required `fullScope` option (the mobile typecheck failed).
+
 ---
 
 ## [1.12.87] — 2026-12-28 — Editable system-modules wheel label / تسمية عجلة وحدات النظام قابلة للتغيير من الإعدادات
