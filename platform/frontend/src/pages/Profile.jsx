@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { Dialog, Form, Input, Tag, useToast } from '../components/ui.jsx';
+import { Confirm, Dialog, Form, Input, Loaded, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
+import { Device } from './admin/Sessions.jsx';
 import { Enrol, RecoveryCodes } from './SignIn.jsx';
 
 export function ChangePassword({ onDone }) {
-  const { t } = useI18n();
+  const { t } = useI18n(), { user } = useSession();
   const [f, set] = useState({ current: '', next: '', again: '' });
   const [mismatch, setMismatch] = useState(false);
   return (
@@ -18,7 +19,7 @@ export function ChangePassword({ onDone }) {
       await onDone();
     }}>
       <Input label={t('current_password')} type="password" autoComplete="current-password" dir="ltr" required value={f.current} onChange={v => set({ ...f, current: v })} />
-      <Input label={t('new_password')} hint={t('password_rules')} type="password" autoComplete="new-password" dir="ltr" required value={f.next} onChange={v => set({ ...f, next: v })} />
+      <Input label={t('new_password')} hint={t('password_rules', { min: user.password_min })} type="password" autoComplete="new-password" dir="ltr" required value={f.next} onChange={v => set({ ...f, next: v })} />
       <Input label={t('repeat_password')} type="password" autoComplete="new-password" dir="ltr" required value={f.again} onChange={v => set({ ...f, again: v })} />
       {mismatch && <p className="form-error" role="alert">{t('password_mismatch')}</p>}
     </Form>
@@ -46,8 +47,30 @@ export default function Profile() {
           ) : <button className="btn primary" onClick={() => setDialog('enable')}>{t('enable_2fa')}</button>}
         </section>
       </div>
+      <MySessions />
       {dialog && <TwoFactorDialog kind={dialog} onClose={close} />}
     </>
+  );
+}
+
+function MySessions() {
+  const { t, time } = useI18n(), { show, attempt } = useToast(), { user } = useSession();
+  const state = useLoad(() => api.get('/auth/sessions'), []), [ask, setAsk] = useState(false);
+  const end = async url => {
+    const r = await attempt(() => api.del(url), null);
+    if (r) show(t('ses_ended', { n: r.ended ?? 1 }));
+    setAsk(false); state.reload();
+  };
+  return (
+    <section className="card ses-card">
+      <h2>{t('ses_mine')}</h2><p className="muted">{t('ses_mine_d')}</p>
+      <Loaded state={state}>{({ sessions }) => <>
+        <ul className="ses-list">{sessions.map(s => <li key={s.ref}>
+          <div><Device s={s} /><div className="muted small"><bdi>{s.ip}</bdi> · {t('ses_start')}: {time(s.created_at)} · {t('ses_last')}: {time(s.last_seen_at)}</div></div>
+          {!s.current && <button className="btn small" aria-label={t('ses_end_label', { name: user.full_name, device: s.device ?? t('ses_unknown') })} onClick={() => end('/auth/sessions/' + s.ref)}>{t('ses_end')}</button>}</li>)}</ul>
+        {sessions.length > 1 && <button className="btn" onClick={() => setAsk(true)}>{t('ses_end_others')}</button>}</>}</Loaded>
+      {ask && <Confirm title={t('ses_end_others')} note={t('ses_end_user_ask_me')} action={t('confirm')} onClose={() => setAsk(false)} onConfirm={() => end('/auth/sessions')} />}
+    </section>
   );
 }
 

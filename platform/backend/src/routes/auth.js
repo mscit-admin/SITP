@@ -2,19 +2,19 @@ import { Router } from 'express';
 import QRCode from 'qrcode';
 import { config } from '../config.js';
 import { query, tx } from '../db/pool.js';
-import { createSession, endSession, requireAuth, requirePartial, requireSession, revokeSessions } from '../middleware/auth.js';
+import { createSession, endOneSession, endSession, endSessions, liveSessions, requireAuth, requirePartial, requireSession, revokeSessions, showSession } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/common.js';
 import { decrypt, encrypt, recoveryCodes, recoveryHash } from '../services/crypto.js';
 import { clearFailures, isPaused, pausedError, registerFailure, serialize } from '../services/lockout.js';
 import { logAuth } from '../services/logs.js';
 import { checkPolicy, dummyHash, hashPassword, verifyPassword } from '../services/passwords.js';
+import { mfaRequired, passwordMin, policy } from '../services/policy.js';
 import { generateSecret, otpauthUri, verifyTotp } from '../services/totp.js';
 import { HttpError, bad, oneOf, parse, str } from '../utils/http.js';
 
 const r = Router();
 const userKey = id => 'user:' + id;
 const loadUser = async id => (await query('SELECT * FROM users WHERE id=$1', [id])).rows[0];
-const mfaRequired = u => config.mfa.mode === 'required' || (config.mfa.mode === 'admins' && u.is_system_admin);
 
 // Checks and consumes the authenticator or recovery code of the request.
 async function useSecondFactor(u, body) {
@@ -54,7 +54,7 @@ r.post('/login', authLimiter, async (req, res) => {
       await registerFailure(req, u, 'login_bad_password');
       throw new HttpError(401, 'invalid_credentials');
     }
-    const next = u.totp_enabled ? 'verify' : mfaRequired(u) ? 'enroll' : null;
+    const next = u.totp_enabled ? 'verify' : mfaRequired(await policy(), u) ? 'enroll' : null;
     if (next) {
       await logAuth(req, { user: u, event: 'password_ok_2fa_pending', success: true });
       await createSession(req, res, u.id, next);
@@ -81,7 +81,7 @@ r.post('/2fa/verify', authLimiter, requirePartial, async (req, res) => {
 
 // Current password (and, with 2FA on, a code) before a sensitive change. Failures count like failed sign-ins and,
 // once the account is paused, end this session: a stolen session is not a way to guess the password.
-const reauth = (req, { code = false } = {}) => serialize(userKey(req.user.id), async () => {
+export const reauth = (req, { code = false } = {}) => serialize(userKey(req.user.id), async () => {
   const u = await loadUser(req.user.id);
   if (isPaused(u)) throw pausedError(u);
   const given = code && u.totp_enabled;
@@ -133,7 +133,7 @@ async function saveRecoveryCodes(db, userId, codes) {
 }
 
 r.post('/2fa/disable', authLimiter, requireAuth, async (req, res) => {
-  if (mfaRequired(req.user)) throw bad('mfa_required_by_policy');
+  if (mfaRequired(await policy(), req.user)) throw bad('mfa_required_by_policy');
   if (!req.user.totp_enabled) throw bad('mfa_not_enabled');
   await reauth(req, { code: true });
   await tx(async db => {
@@ -159,8 +159,9 @@ r.get('/me', async (req, res) => {
   if (!req.user) return res.json({ stage: 'signed_out' });
   // password step only: nothing about the account beyond what the 2FA screen needs
   if (req.session.mfa_stage) return res.json({ stage: req.session.mfa_stage, user: { username: req.user.username, language: req.user.language } });
-  const left = (await query('SELECT count(*)::int AS n FROM user_recovery_codes WHERE user_id=$1 AND used_at IS NULL', [req.user.id])).rows[0].n;
-  res.json({ stage: 'done', user: { ...req.user, recovery_codes_left: left, mfa_required: mfaRequired(req.user) } });
+  const left = (await query('SELECT count(*)::int AS n FROM user_recovery_codes WHERE user_id=$1 AND used_at IS NULL', [req.user.id])).rows[0].n, p = await policy();
+  res.json({ stage: 'done', user: { ...req.user, recovery_codes_left: left, mfa_required: mfaRequired(p, req.user),
+    password_min: passwordMin(p, req.user.is_system_admin) } });
 });
 
 r.post('/logout', async (req, res) => {
@@ -169,10 +170,29 @@ r.post('/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
+// The user's own sessions
+r.get('/sessions', requireAuth, async (req, res) => {
+  res.json({ sessions: (await liveSessions(req.user.id)).map(s => showSession(req, s)) });
+});
+r.delete('/sessions', requireAuth, async (req, res) => {
+  res.json({ ended: await tx(async db => {
+    const n = await endSessions(db, req.session.id, req.user.id);
+    if (n) await logAuth(req, { db, user: req.user, event: 'other_sessions_ended', success: true, detail: { sessions_ended: n } });
+    return n;
+  }) });
+});
+r.delete('/sessions/:ref', requireAuth, async (req, res) => {
+  await tx(async db => {
+    const { device, ip } = showSession(req, await endOneSession(db, req, req.params.ref, req.user.id));
+    await logAuth(req, { db, user: req.user, event: 'session_ended', success: true, detail: { device, ip } });
+  });
+  res.json({ ok: true });
+});
+
 r.post('/change-password', authLimiter, requireSession, async (req, res) => {
   const next = typeof req.body?.new_password === 'string' ? req.body.new_password : '';
   const u = await reauth(req);
-  const reasons = checkPolicy(next, { username: u.username, admin: u.is_system_admin });
+  const reasons = checkPolicy(next, { username: u.username, min: passwordMin(await policy(), u.is_system_admin) });
   if (reasons.length) throw bad('weak_password', { reasons });
   if (await verifyPassword(next, u.password_hash)) throw bad('password_reused');
   const hash = await hashPassword(next);
