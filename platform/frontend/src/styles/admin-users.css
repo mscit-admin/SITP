@@ -1,0 +1,13 @@
+.user-search { flex: 1 1 16rem; min-inline-size: 0; }
+.user-data { grid-template-columns: max-content minmax(0, 1fr); margin: 0 0 1rem; } .user-data dd { overflow-wrap: anywhere; }
+.perm-note { margin-block: .6rem; }
+/* permissions table */
+.perms th[scope=row] { color: inherit; font-size: inherit; white-space: normal; border: 0; vertical-align: middle; } .perms th[scope=row] .muted { font-weight: 400; } .perms tr + tr th[scope=row] { border-block-start: 1px solid var(--line); }
+.perms td, .perms thead th + th { text-align: center; vertical-align: middle; inline-size: 7rem; }
+.perms td label { display: grid; place-items: center; min-block-size: 2rem; cursor: pointer; } .perms input { inline-size: 1.15rem; block-size: 1.15rem; accent-color: var(--accent); }
+.perms td.differs { background: var(--warn-soft); box-shadow: inset 0 0 0 2px var(--warn); } .differs-key { display: inline-block; inline-size: .9rem; block-size: .9rem; margin-inline-end: .35rem; vertical-align: -.1rem; background: var(--warn-soft); border: 2px solid var(--warn); }
+.perm-save { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; position: sticky; inset-block-end: 0; background: var(--bg); padding-block: .6rem; }
+@media (max-width: 560px) {
+  .users .row { flex-wrap: nowrap; } .users .row .btn { white-space: nowrap; } .memberships th, .memberships td { padding: .5rem .35rem; white-space: normal; } .memberships select { padding-inline: .3rem; max-inline-size: 6.8rem; }
+  .perms th, .perms td { padding: .5rem .3rem; } .perms td, .perms thead th + th { inline-size: 3.6rem; white-space: normal; } .perms th[scope=row] .muted { display: none; }
+}

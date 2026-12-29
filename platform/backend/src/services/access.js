@@ -1,14 +1,34 @@
 // Who may do what inside a project. This file and middleware/scope.js are the only places that decide access.
-export const ROLES = ['manager', 'member', 'observer', 'client'];
+// Administrators change the cells of DEFAULTS (settings key `permissions`, routes/permissions.js); the rest is fixed.
+import { getSettings } from './settings.js';
 
+export const ROLES = ['manager', 'member', 'observer', 'client'];
 const VIEW = ['project.view', 'task.view'];
+const CHANGEABLE = ['task.progress', 'task.progress.any', 'task.approve', 'structure.edit', 'time.set', 'members.manage', 'project.manage', 'audit.view'];
+// managers.appoint: only system administrators appoint or remove managers (routes/members.js).
+export const PERMISSIONS = [...VIEW, ...CHANGEABLE, 'managers.appoint'];
+
 const PROJECT_PERMS = {
-  // Only system administrators appoint or remove managers (routes/members.js).
-  manager: [...VIEW, 'project.manage', 'members.manage', 'structure.edit', 'task.progress', 'task.progress.any', 'task.approve', 'time.set', 'audit.view'],
+  manager: [...VIEW, ...CHANGEABLE],
   member: [...VIEW, 'task.progress'],   // progress of the tasks assigned to them; notes on every task
   observer: VIEW,
   client: ['project.view'],           // overall progress per group only: no components, tasks, notes or members
 };
-const ALL = [...PROJECT_PERMS.manager, 'managers.appoint'];
+// Work is assigned to managers and members only, so an observer reads and nothing more. A client stays as it is.
+const MAY_CHANGE = { manager: CHANGEABLE, member: CHANGEABLE, observer: ['audit.view'], client: [] };
+// Without the second one the first is half a right (approving only one's own tasks) or a way around it (assigning
+// any task to oneself in order to change its progress).
+export const NEEDS = { 'task.progress.any': 'task.progress', 'task.approve': 'task.progress.any', 'structure.edit': 'task.progress.any' };
 
-export const permissionsOf = role => (role === 'admin' ? ALL : PROJECT_PERMS[role] ?? []);
+export const cell = (role, perm) => `${role}:${perm}`;
+export const byDefault = (role, perm) => PROJECT_PERMS[role].includes(perm);
+export const DEFAULTS = Object.fromEntries(ROLES.flatMap(r => MAY_CHANGE[r].map(p => [cell(r, p), byDefault(r, p)])));
+
+// The limits hold here too, whatever is stored: only cells of DEFAULTS are read, and a permission counts only with what it needs.
+export async function permissionsOf(role) {
+  if (role === 'admin') return PERMISSIONS;
+  if (!ROLES.includes(role)) return [];
+  const set = await getSettings('permissions', DEFAULTS);
+  const has = p => (cell(role, p) in DEFAULTS ? set[cell(role, p)] === true : byDefault(role, p)) && (!NEEDS[p] || has(NEEDS[p]));
+  return PERMISSIONS.filter(has);
+}

@@ -1,38 +1,134 @@
 import { useState } from 'react';
-import { Check, Confirm, Copyable, Dialog, Form, Input, Loaded, Tag, useLoad, useToast } from '../../components/ui.jsx';
+import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Check, Confirm, Copyable, Dialog, Filter, Form, Input, Loaded, ProjectStatus, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
+import '../../styles/admin-users.css';
+
+const ROLES = ['manager', 'member', 'observer', 'client'];
+// أ إ آ = ا, ى = ي, ة = ه, and no vowel signs, so a search finds a name however it was typed
+const plain = s => (s ?? '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
 export default function Users() {
-  const { t, time } = useI18n(), { attempt } = useToast(), me = useSession().user;
-  const state = useLoad(() => api.get('/users'), []);
+  return <Routes><Route index element={<List />} /><Route path=":id" element={<User />} /><Route path="*" element={<Navigate to="/admin/users" replace />} /></Routes>;
+}
+
+// Editing and resetting an account, for the list and for the user's own page. → { open, buttons(user), dialogs }
+function useAccount(reload) {
+  const { t } = useI18n(), { attempt } = useToast(), me = useSession().user;
   const [form, setForm] = useState(null), [ask, setAsk] = useState(null), [password, setPassword] = useState(null);
   const reset = async () => {
     const r = await attempt(() => api.post(`/users/${ask.user.id}/${ask.kind === 'password' ? 'reset-password' : 'reset-2fa'}`));
     if (r?.temporary_password) setPassword({ name: ask.user.full_name, value: r.temporary_password });
-    setAsk(null); state.reload();
+    setAsk(null); reload();
   };
-  return (
-    <>
-      <div className="head"><h1>{t('users')}</h1><button className="btn primary" onClick={() => setForm({})}>{t('new_user')}</button></div>
-      <Loaded state={state}>{({ users }) => <div className="table-wrap"><table>
-        <thead><tr><th>{t('full_name')}</th><th>{t('username')}</th><th>{t('projects')}</th><th>{t('two_factor')}</th><th>{t('last_login')}</th><th>{t('actions')}</th></tr></thead>
-        <tbody>{users.map(u => (
-          <tr key={u.id} className={u.is_active ? '' : 'dim'}>
-            <td><strong>{u.full_name}</strong> {u.is_system_admin && <Tag kind="info">{t('system_admin')}</Tag>} {!u.is_active && <Tag>{t('disabled')}</Tag>} {u.paused && <Tag kind="bad">{t('paused')}</Tag>}{u.email && <div className="muted small"><bdi>{u.email}</bdi></div>}</td>
-            <td><bdi>{u.username}</bdi></td><td className="num">{u.projects}</td><td>{t(u.totp_enabled ? 'on' : 'off')}</td><td>{u.last_login_at ? time(u.last_login_at) : t('never')}</td>
-            <td><span className="row"><button className="btn small" onClick={() => setForm(u)}>{t('edit')}</button>
-              {u.id !== me.id && <><button className="btn small" onClick={() => setAsk({ user: u, kind: 'password' })}>{t('reset_password')}</button>
-                {u.totp_enabled && <button className="btn small" onClick={() => setAsk({ user: u, kind: '2fa' })}>{t('reset_2fa')}</button>}</>}</span></td>
-          </tr>
-        ))}</tbody>
-      </table></div>}</Loaded>
-      {form && <UserForm user={form} onClose={() => setForm(null)} onSaved={r => { setForm(null); state.reload(); if (r.temporary_password) setPassword({ name: r.user.full_name, value: r.temporary_password }); }} />}
+  return {
+    open: setForm,
+    buttons: u => <span className="row"><button className="btn small" onClick={() => setForm(u)}>{t('edit')}</button>
+      {u.id !== me.id && <><button className="btn small" onClick={() => setAsk({ user: u, kind: 'password' })}>{t('reset_password')}</button>
+        {u.totp_enabled && <button className="btn small" onClick={() => setAsk({ user: u, kind: '2fa' })}>{t('reset_2fa')}</button>}</>}</span>,
+    dialogs: <>
+      {form && <UserForm user={form} onClose={() => setForm(null)} onSaved={r => { setForm(null); reload(); if (r.temporary_password) setPassword({ name: r.user.full_name, value: r.temporary_password }); }} />}
       {ask && <Confirm title={t(ask.kind === 'password' ? 'reset_password' : 'reset_2fa')} note={t(ask.kind === 'password' ? 'reset_password_ask' : 'reset_2fa_ask', { name: ask.user.full_name })} action={t('confirm')} onClose={() => setAsk(null)} onConfirm={reset} />}
       {password && <Dialog title={t('temp_password')} onClose={() => setPassword(null)}><p>{t('temp_password_text', { name: password.name })}</p><Copyable text={password.value} />
         <div className="dialog-actions"><button className="btn primary" onClick={() => setPassword(null)}>{t('close')}</button></div></Dialog>}
+    </>,
+  };
+}
+function Marks({ u }) {
+  const { t } = useI18n();
+  return <>{u.is_system_admin && <Tag kind="info">{t('system_admin')}</Tag>} {!u.is_active && <Tag>{t('disabled')}</Tag>} {u.paused && <Tag kind="bad">{t('paused')}</Tag>}</>;
+}
+
+function List() {
+  const { t, time } = useI18n();
+  const state = useLoad(() => api.get('/users'), []), account = useAccount(state.reload);
+  const [q, setQ] = useState(''), [active, setActive] = useState(''), [admins, setAdmins] = useState(false), [no2fa, setNo2fa] = useState(false);
+  const words = plain(q).split(/\s+/).filter(Boolean);
+  const match = u => words.every(w => plain(`${u.full_name} ${u.username} ${u.email ?? ''}`).includes(w)) && (!active || u.is_active === (active === 'active'))
+    && (!admins || u.is_system_admin) && (!no2fa || !u.totp_enabled);
+  return (
+    <>
+      <div className="head"><h1>{t('users')}</h1><button className="btn primary" onClick={() => account.open({})}>{t('new_user')}</button></div>
+      <div className="toolbar">
+        <input type="search" className="user-search" aria-label={t('search_users')} placeholder={t('search_users')} value={q} onChange={e => setQ(e.target.value)} />
+        <Filter label={t('account_state')} value={active} onChange={setActive} options={[['active', t('active')], ['disabled', t('disabled')]]} />
+        <Check label={t('only_admins')} value={admins} onChange={setAdmins} /><Check label={t('only_no_2fa')} value={no2fa} onChange={setNo2fa} />
+      </div>
+      <Loaded state={state}>{({ users }) => {
+        const found = users.filter(match);
+        if (!found.length) return <p className="empty muted">{t('no_users_found')}</p>;
+        return <><div className="table-wrap"><table className="users">
+          <thead><tr><th>{t('full_name')}</th><th>{t('username')}</th><th>{t('projects')}</th><th>{t('two_factor')}</th><th>{t('last_login')}</th><th>{t('actions')}</th></tr></thead>
+          <tbody>{found.map(u => (
+            <tr key={u.id} className={u.is_active ? '' : 'dim'}>
+              <td><Link to={`/admin/users/${u.id}`}><strong>{u.full_name}</strong></Link> <Marks u={u} />{u.email && <div className="muted small"><bdi>{u.email}</bdi></div>}</td>
+              <td><bdi>{u.username}</bdi></td><td className="num">{u.projects}</td><td>{t(u.totp_enabled ? 'on' : 'off')}</td><td>{u.last_login_at ? time(u.last_login_at) : t('never')}</td>
+              <td>{account.buttons(u)}</td>
+            </tr>
+          ))}</tbody>
+        </table></div><p className="muted small perm-note" role="status">{t('users_n', { n: found.length })}</p></>;
+      }}</Loaded>
+      {account.dialogs}
     </>
+  );
+}
+
+function User() {
+  const { id } = useParams(), { t, time, day, nm } = useI18n(), { attempt } = useToast();
+  const state = useLoad(() => api.get(`/users/${encodeURIComponent(id)}`), [id]), account = useAccount(state.reload);
+  const [ask, setAsk] = useState(null);         // { m, role }: another role; { m }: removal
+  const run = async fn => { await attempt(fn); setAsk(null); await state.reload(); };
+  const url = m => `/users/${id}/projects/${m.id}`, change = (m, role) => run(() => api.patch(url(m), { role }));
+  return (
+    <>
+      <p><Link to="/admin/users">{t('users')}</Link></p>
+      <Loaded state={state}>{({ user: u, memberships, available }) => (
+        <>
+          <div className="head"><h1>{u.full_name}</h1><Marks u={u} /></div>
+          <section className="card block"><h2>{t('user_account')}</h2>
+            <dl className="user-data"><dt>{t('username')}</dt><dd><bdi>{u.username}</bdi></dd><dt>{t('email')}</dt><dd><bdi>{u.email ?? '—'}</bdi></dd>
+              <dt>{t('last_login')}</dt><dd>{u.last_login_at ? time(u.last_login_at) : t('never')}</dd><dt>{t('two_factor')}</dt><dd>{t(u.totp_enabled ? 'on' : 'off')}</dd>
+              <dt>{t('language')}</dt><dd>{u.language === 'ar' ? 'العربية' : 'English'}</dd><dt>{t('created_on')}</dt><dd>{day(u.created_at)}</dd></dl>
+            {account.buttons(u)}</section>
+          <section className="block"><h2>{t('in_projects')}</h2>
+            {u.is_system_admin && <p className="muted small">{t('admin_sees_all')}</p>}
+            {memberships.length ? <div className="table-wrap"><table className="memberships">
+              <thead><tr><th>{t('project')}</th><th>{t('role')}</th><th>{t('assigned_n')}</th><th>{t('actions')}</th></tr></thead>
+              <tbody>{memberships.map(m => {
+                const open = m.status !== 'archived';
+                return (
+                  <tr key={m.id}><td><Link to={`/projects/${m.id}`}>{nm(m)}</Link> <ProjectStatus status={m.status} /><div className="code"><bdi>{m.code}</bdi></div></td>
+                    <td>{open ? <select aria-label={`${t('role')}: ${nm(m)}`} value={m.role} onChange={e => (m.assigned && ['observer', 'client'].includes(e.target.value) ? setAsk({ m, role: e.target.value }) : change(m, e.target.value))}>
+                      {ROLES.map(r => <option key={r} value={r}>{t('role_' + r)}</option>)}</select> : t('role_' + m.role)}</td>
+                    <td className="num">{m.assigned}</td><td>{open && <button className="btn small" onClick={() => setAsk({ m })}>{t('remove')}</button>}</td></tr>
+                );
+              })}</tbody>
+            </table></div> : <p className="muted">{t('no_memberships')}</p>}</section>
+          {!u.is_active ? <p className="muted">{t('disabled_no_add')}</p> : available.length ? <AddProject key={memberships.length} user={u} projects={available} onAdded={state.reload} /> : <p className="muted">{t('no_more_projects')}</p>}
+          {ask && (ask.role
+            ? <Confirm title={t('role_change_ask', { name: u.full_name, role: t('role_' + ask.role) })} note={t('role_change_note', { n: ask.m.assigned })} action={t('change_role')} onClose={() => setAsk(null)} onConfirm={() => change(ask.m, ask.role)} />
+            : <Confirm title={t('remove_from_ask', { name: u.full_name, project: nm(ask.m) })} note={t('remove_member_note')} action={t('remove')} onClose={() => setAsk(null)} onConfirm={() => run(() => api.del(url(ask.m)))} />)}
+        </>
+      )}</Loaded>
+      {account.dialogs}
+    </>
+  );
+}
+
+function AddProject({ user, projects, onAdded }) {
+  const { t, nm } = useI18n(), { show } = useToast();
+  const [project, setProject] = useState(''), [role, setRole] = useState('member');
+  return (
+    <section className="card narrow"><h2>{t('add_to_project')}</h2>
+      <Form submit={t('add')} onSubmit={async () => { await api.post(`/users/${user.id}/projects/${project}`, { role }); show(t('saved')); await onAdded(); }}>
+        <div className="two-col tight">
+          <Select label={t('project')} required value={project} onChange={setProject} options={[['', t('choose_project')], ...projects.map(p => [p.id, `${nm(p)} (${p.code})`])]} />
+          <Select label={t('role')} value={role} onChange={setRole} options={ROLES.map(r => [r, t('role_' + r)])} />
+        </div>
+      </Form>
+    </section>
   );
 }
 
