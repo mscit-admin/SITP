@@ -8,6 +8,7 @@ import { migrate } from '../src/db/migrate.js';
 import { pool, tx } from '../src/db/pool.js';
 import { temporaryPassword } from '../src/services/crypto.js';
 import { checkPolicy, hashPassword } from '../src/services/passwords.js';
+import { policy } from '../src/services/policy.js';
 
 const [username, fullName] = process.argv.slice(2).filter(a => a !== '--password-stdin');
 const chosen = process.argv.includes('--password-stdin') ? readFileSync(0, 'utf8').split('\n')[0] : null;
@@ -16,11 +17,11 @@ if (!/^[a-z0-9][a-z0-9._-]+$/.test(username || '') || !fullName?.trim()) {
   process.exit(1);
 }
 assertConfig();
+await migrate({ log: () => {} });
 if (chosen !== null) {
-  const reasons = checkPolicy(chosen, { username, admin: true });
+  const reasons = checkPolicy(chosen, { username, min: (await policy()).password_min_admin });
   if (reasons.length) { console.error('password refused: ' + reasons.join(', ')); process.exit(2); }
 }
-await migrate({ log: () => {} });
 const password = chosen ?? temporaryPassword(), hash = await hashPassword(password);
 await tx(async db => {
   const id = (await db.query(`INSERT INTO users(username, full_name, password_hash, is_system_admin, must_change_password) VALUES ($1,$2,$3,true,$4)

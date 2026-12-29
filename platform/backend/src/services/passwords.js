@@ -16,10 +16,10 @@ const isCommon = p => {
   return !base || COMMON.has(base) || /^(.)\1+$/u.test(base);
 };
 
-// → list of reasons (empty: accepted). Administrators need 12 characters, everyone else 10.
-export function checkPolicy(pw, { username = '', admin = false } = {}) {
+// → list of reasons (empty: accepted). min: the length the security policy asks for (services/policy.js).
+export function checkPolicy(pw, { username = '', admin = false, min = admin ? 12 : 10 } = {}) {
   const p = String(pw ?? ''), out = [];
-  if ([...p].length < (admin ? 12 : 10)) out.push('too_short');
+  if ([...p].length < min) out.push('too_short');
   if (Buffer.byteLength(p) > 72) out.push('too_long');          // bcrypt ignores everything after 72 bytes
   if (!/\p{L}/u.test(p) || !/\d/.test(p)) out.push('letters_digits');
   if (username && p.toLowerCase().includes(username.toLowerCase())) out.push('contains_username');
