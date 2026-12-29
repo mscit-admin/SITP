@@ -5,7 +5,12 @@ import { assertConfig, config } from '../src/config.js';
 import { checkPolicy } from '../src/services/passwords.js';
 import { rollUp, weighted } from '../src/services/progress.js';
 import { base32Encode, totp, verifyTotp } from '../src/services/totp.js';
-import { messages } from '../../frontend/src/i18n/messages.js';
+import { messages as base } from '../../frontend/src/i18n/messages.js';
+
+// the same merge as i18n/index.jsx
+const adminTexts = new URL('../../frontend/src/i18n/admin/', import.meta.url);
+const parts = await Promise.all(fs.readdirSync(adminTexts).map(f => import(new URL(f, adminTexts).href)));
+const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 test('weighted progress: relative weights; empty and zero-weight parts are left out', () => {
   assert.equal(weighted([{ weight: 1, pct: 100 }, { weight: 3, pct: 0 }]), 25);
@@ -49,7 +54,7 @@ test('weak or insecure configuration is refused', () => {
 const read = d => fs.readdirSync(new URL(d, import.meta.url)).map(f => fs.readFileSync(new URL(d + '/' + f, import.meta.url), 'utf8')).join('\n');
 
 test('both languages have the same keys, and every error code of the server has a message', () => {
-  assert.deepEqual(Object.keys(messages.ar).sort(), Object.keys(messages.en).sort());
+  for (const m of [{ ar: base.ar, en: base.en }, ...parts]) assert.deepEqual(Object.keys(m.ar).sort(), Object.keys(m.en).sort());
   const src = read('../src/routes') + read('../src/services') + read('../src/middleware') + read('../src/utils');
   const codes = new Set([...src.matchAll(/(?:bad|conflict|notFound|HttpError)\((?:\d+, )?(?:\w+ \? )?'([a-z0-9_]+)'(?: : '([a-z0-9_]+)')?/g)].flatMap(m => [m[1], m[2]]).filter(Boolean));
   for (const m of src.matchAll(/(?:_key|_pkey|taken|error): '([a-z_]+)'/g)) codes.add(m[1]);
