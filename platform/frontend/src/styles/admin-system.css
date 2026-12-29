@@ -1,0 +1,9 @@
+/* announcements under the top bar */
+.ann-bar li { background: var(--accent-soft); border-block-end: 1px solid var(--line); } .ann-bar li.warning { background: var(--warn-soft); color: var(--warn); }
+.ann-bar li > div { display: flex; align-items: flex-start; gap: .75rem; max-inline-size: 1180px; margin-inline: auto; padding: .5rem 1.25rem; } .ann-bar p { flex: 1; min-inline-size: 0; margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .ann-bar .btn { flex: none; color: var(--text); }
+.ann-text { min-inline-size: 14rem; } .ann-text p { margin: 0; }
+
+/* system status */
+.sys-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(19rem, 100%), 1fr)); gap: 1rem; } .sys-items > .card { display: flex; flex-direction: column; min-inline-size: 0; } .sys-items .row { margin-block-end: .5rem; } .sys-items h2 { margin: 0; } .sys-items h3 { margin: .5rem 0 .2rem; }
+.sys-items .fig { margin: 0; } .sys-items .sys-facts { display: block; margin: 0 0 .5rem; } .sys-items .copyable { flex-direction: column; align-items: stretch; font-size: .85rem; } .sys-items .copyable code { overflow-wrap: anywhere; } .sys-items .copyable .btn { align-self: end; } .sys-facts > div { display: flex; justify-content: space-between; gap: 1rem; padding-block: .2rem; } .sys-facts dt { color: var(--muted); } .sys-facts dd { margin: 0; text-align: end; overflow-wrap: anywhere; min-inline-size: 0; }
+.sys-rule { margin: auto 0 0; padding-block-start: .7rem; }

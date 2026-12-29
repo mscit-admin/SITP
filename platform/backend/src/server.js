@@ -3,7 +3,7 @@ import { assertConfig, config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
 import { logger } from './services/logs.js';
-import { dailyWork } from './services/notifications.js';
+import { runHourly } from './services/notifications.js';
 import { dummyHash } from './services/passwords.js';
 
 assertConfig();
@@ -15,7 +15,7 @@ setInterval(() => pool.query(`DELETE FROM sessions WHERE expires_at < now() - in
   .catch(e => logger.warn({ err: e.message }, 'session cleanup failed')), 3600_000).unref();
 
 // Snapshots and date alerts: at start, then every hour (each run is safe to repeat).
-const daily = () => dailyWork().then(r => logger.debug(r, 'daily work'), e => logger.error({ err: e.message }, 'daily work failed'));
+const daily = () => runHourly().then(r => logger.debug(r, 'daily work'), e => logger.error({ err: e.message }, 'daily work failed'));
 daily();
 setInterval(daily, 3600_000).unref();
 

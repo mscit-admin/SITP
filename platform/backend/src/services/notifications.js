@@ -55,3 +55,17 @@ export const dailyWork = (day = today()) => tx(async db => {
     ON CONFLICT DO NOTHING`, r)).rowCount;
   return { snapshots, alerts };
 });
+
+// When the hourly run last took place in this process, for the system status page. The error text stays in the log.
+export const hourly = { last_run_at: null, last_ok_at: null, outcome: null, result: null };      // outcome: ok | skipped | failed
+export async function runHourly(work = dailyWork) {
+  try {
+    const result = await work();                       // null: another process was doing the same work
+    Object.assign(hourly, { outcome: result ? 'ok' : 'skipped', result });
+    if (result) hourly.last_ok_at = new Date();
+    return result;
+  } catch (e) {
+    Object.assign(hourly, { outcome: 'failed', result: null });
+    throw e;
+  } finally { hourly.last_run_at = new Date(); }
+}
