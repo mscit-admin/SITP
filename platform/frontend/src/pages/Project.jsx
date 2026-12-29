@@ -3,7 +3,7 @@ import { Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
 import { Area, Bar, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
-import { AuditList } from './Audit.jsx';
+import { AuditList } from './admin/Audit.jsx';
 import Board from './Board.jsx';
 import Gantt from './Gantt.jsx';
 import Members from './Members.jsx';

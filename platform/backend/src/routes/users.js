@@ -1,16 +1,14 @@
-// System administrators only: /api/users and /api/audit.
+// System administrators only: /api/users.
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
 import { requireAdmin, revokeSessions } from '../middleware/auth.js';
-import { auditPage } from '../services/auditlog.js';
 import { temporaryPassword } from '../services/crypto.js';
 import { clearFailures } from '../services/lockout.js';
-import { verifyLogs } from '../services/logchain.js';
 import { audit, diff } from '../services/logs.js';
 import { hashPassword } from '../services/passwords.js';
 import { bad, bool, conflict, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
 
-export const users = Router();
+const users = Router();
 users.use(requireAdmin);
 
 const username = (v, f) => {
@@ -99,7 +97,4 @@ users.post('/:id/reset-2fa', async (req, res) => {
   res.json({ ok: true });
 });
 
-export const auditRoutes = Router();
-auditRoutes.use(requireAdmin);
-auditRoutes.get('/', async (req, res) => res.json(await auditPage(req.query)));
-auditRoutes.get('/verify', async (req, res) => res.json(await verifyLogs()));
+export default users;

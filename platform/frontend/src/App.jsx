@@ -3,14 +3,13 @@ import { useEffect, useState } from 'react';
 import { useI18n } from './i18n/index.jsx';
 import { api } from './lib/api.js';
 import { useSession } from './lib/session.jsx';
-import AuditPage from './pages/Audit.jsx';
-import CalendarPage from './pages/Calendar.jsx';
+import AnnouncementBar from './components/AnnouncementBar.jsx';
+import Admin from './pages/admin/Admin.jsx';
 import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
 import Project from './pages/Project.jsx';
 import Projects from './pages/Projects.jsx';
 import SignIn from './pages/SignIn.jsx';
-import Users from './pages/Users.jsx';
 
 export function LangButton({ save = false }) {
   const { t, lang, setLang } = useI18n();
@@ -48,7 +47,7 @@ export default function App() {
         <nav aria-label={t('main_menu')}>
           <NavLink to="/projects">{t('projects')}</NavLink>
           <NavLink to="/my-tasks">{t('my_tasks')}</NavLink>
-          {s.user.is_system_admin && <><NavLink to="/users">{t('users')}</NavLink><NavLink to="/calendar">{t('work_calendar')}</NavLink><NavLink to="/audit">{t('audit')}</NavLink></>}
+          {s.user.is_system_admin && <NavLink to="/admin">{t('administration')}</NavLink>}
         </nav>
         <div className="top-end">
           <Bell />
@@ -57,13 +56,13 @@ export default function App() {
           <button className="link" onClick={s.signOut}>{t('sign_out')}</button>
         </div>
       </header>
+      <AnnouncementBar />
       <main className="page">
         <Routes>
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id/*" element={<Project />} />
-          {s.user.is_system_admin && <Route path="/users" element={<Users />} />}
-          {s.user.is_system_admin && <Route path="/audit" element={<AuditPage />} />}
-          {s.user.is_system_admin && <Route path="/calendar" element={<CalendarPage />} />}
+          {s.user.is_system_admin && <Route path="/admin/*" element={<Admin />} />}
+          {['users', 'audit', 'calendar'].map(p => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />

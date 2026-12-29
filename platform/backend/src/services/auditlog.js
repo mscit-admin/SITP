@@ -1,7 +1,7 @@
 import { query } from '../db/pool.js';
 
 // One page of the audit trail, newest first; `before` is the last seq of the previous page.
-// projectId: rows of that project only. Without it: everything (system administrators, routes/admin.js).
+// projectId: rows of that project only. Without it: everything (system administrators, routes/audit.js).
 export async function auditPage(q, projectId = null) {
   const before = /^\d{1,15}$/.test(q.before ?? '') ? Number(q.before) : null;
   const rows = (await query(`SELECT a.seq, a.ts, a.project_id, p.code AS project_code, a.username, a.action, a.entity, a.entity_id,

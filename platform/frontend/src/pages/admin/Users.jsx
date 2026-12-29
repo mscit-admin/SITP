@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Check, Confirm, Copyable, Dialog, Form, Input, Loaded, Tag, useLoad, useToast } from '../components/ui.jsx';
-import { useI18n } from '../i18n/index.jsx';
-import { api } from '../lib/api.js';
-import { useSession } from '../lib/session.jsx';
+import { Check, Confirm, Copyable, Dialog, Form, Input, Loaded, Tag, useLoad, useToast } from '../../components/ui.jsx';
+import { useI18n } from '../../i18n/index.jsx';
+import { api } from '../../lib/api.js';
+import { useSession } from '../../lib/session.jsx';
 
 export default function Users() {
   const { t, time } = useI18n(), { attempt } = useToast(), me = useSession().user;

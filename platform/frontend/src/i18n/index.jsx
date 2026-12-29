@@ -1,5 +1,14 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { messages } from './messages.js';
+import * as adminAudit from './admin/audit.js';
+import * as adminBranding from './admin/branding.js';
+import * as adminSecurity from './admin/security.js';
+import * as adminShell from './admin/shell.js';
+import * as adminSystem from './admin/system.js';
+import * as adminUsers from './admin/users.js';
+import { messages as base } from './messages.js';
+
+const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem];
+const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 const Ctx = createContext(null);
 const KEY = 'pmp.lang';

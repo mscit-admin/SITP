@@ -6,11 +6,17 @@ import { config } from './config.js';
 import { query } from './db/pool.js';
 import { requireAuth, sessionMiddleware } from './middleware/auth.js';
 import { accessLog, apiLimiter, csrfGuard, errorHandler, jsonBody } from './middleware/common.js';
-import { auditRoutes, users } from './routes/admin.js';
+import announcements from './routes/announcements.js';
+import auditRoutes from './routes/audit.js';
 import auth from './routes/auth.js';
+import branding from './routes/branding.js';
 import calendar from './routes/calendar.js';
 import me from './routes/me.js';
+import permissions from './routes/permissions.js';
 import projects from './routes/projects.js';
+import security from './routes/security.js';
+import system from './routes/system.js';
+import users from './routes/users.js';
 import { notFound } from './utils/http.js';
 
 export function createApp() {
@@ -32,12 +38,17 @@ export function createApp() {
   api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   api.use(accessLog, jsonBody, cookieParser(), sessionMiddleware, apiLimiter, csrfGuard);
   api.use('/auth', auth);
+  api.use('/branding', branding);
   api.use(requireAuth);                                 // everything below needs a complete sign-in
   api.use('/projects', projects);
   api.use('/me', me);
   api.use('/calendar', calendar);
   api.use('/users', users);
   api.use('/audit', auditRoutes);
+  api.use('/permissions', permissions);
+  api.use('/security', security);
+  api.use('/system', system);
+  api.use('/announcements', announcements);
   api.use(() => { throw notFound(); });
   app.use('/api', api);
 

@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Check, Confirm, Dialog, Form, Input, Loaded, useLoad, useToast } from '../components/ui.jsx';
-import { useI18n } from '../i18n/index.jsx';
-import { api } from '../lib/api.js';
+import { Check, Confirm, Dialog, Form, Input, Loaded, useLoad, useToast } from '../../components/ui.jsx';
+import { useI18n } from '../../i18n/index.jsx';
+import { api } from '../../lib/api.js';
 
 export default function CalendarPage() {
   const { t, nm, day, weekday } = useI18n(), { attempt } = useToast();

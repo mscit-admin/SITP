@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Loaded, useLoad, useToast } from '../components/ui.jsx';
-import { useI18n } from '../i18n/index.jsx';
-import { api, qs } from '../lib/api.js';
+import { Loaded, useLoad, useToast } from '../../components/ui.jsx';
+import { useI18n } from '../../i18n/index.jsx';
+import { api, qs } from '../../lib/api.js';
 
 export function AuditList({ url, showProject = false }) {
   const { t, nm, time, field, lang, weekday } = useI18n(), { attempt } = useToast();
