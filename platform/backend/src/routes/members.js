@@ -1,17 +1,23 @@
 // /api/projects/:projectId/members — a project may have several managers, a user several projects.
 // Managers handle members, observers and clients; only system administrators appoint or remove managers.
+// addMember, setRole and removeMember also serve the user's page (routes/users.js): they need req.scope and nothing else.
 import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
-import { ROLES } from '../services/access.js';
+import { permissionsOf, ROLES } from '../services/access.js';
 import { audit } from '../services/logs.js';
 import { unassign } from '../services/structure.js';
 import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
 
 const r = Router();
-const mayHandle = (req, ...roles) => {
+// Nobody gives, changes or takes away a role that may do more than they may themselves, nor touches their own membership:
+// whoever holds members.manage cannot gain rights through it, however the permissions are set.
+async function mayHandle(req, userId, ...roles) {
   if (roles.includes('manager') && !req.scope.can('managers.appoint')) throw forbidden({ permission: 'managers.appoint' });
-};
+  if (req.scope.role === 'admin') return;
+  if (userId === req.user.id) throw forbidden({ reason: 'own_membership' });
+  for (const role of roles) if (!(await permissionsOf(role)).every(req.scope.can)) throw forbidden({ reason: 'role_above_own' });
+}
 
 r.get('/', need('task.view'), async (req, res) => {
   res.json({ members: (await query(`SELECT u.id AS user_id, u.username, u.full_name, u.is_active, m.role, m.added_at
@@ -29,46 +35,52 @@ r.get('/candidates', need('members.manage'), async (req, res) => {
     ORDER BY full_name LIMIT 10`, [req.scope.projectId, '%' + q.replace(/[\\%_]/g, '\\$&') + '%'])).rows });
 });
 
-const role = oneOf(ROLES);
-r.post('/', need('members.manage'), async (req, res) => {
-  const b = parse(req.body, { user_id: id, role }, { required: ['user_id', 'role'] });
-  mayHandle(req, b.role);
-  await projectTx(req, async db => {
-    const u = (await db.query('SELECT id, username FROM users WHERE id = $1 AND is_active', [b.user_id])).rows[0];
-    if (!u) throw notFound('user_not_found');
-    await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, b.role]);
-    await audit(db, req, { projectId: req.scope.projectId, action: 'create', entity: 'member', entityId: u.id, label: u.username, after: { role: b.role } });
-  });
-  res.status(201).json({ ok: true });
-});
-
 const lockMember = async (db, req, userId) => {
   const m = (await db.query(`SELECT m.role, u.username FROM project_members m JOIN users u ON u.id = m.user_id
     WHERE m.project_id = $1 AND m.user_id = $2 FOR UPDATE OF m`, [req.scope.projectId, userId])).rows[0];
   if (!m) throw notFound('member_not_found');
   return m;
 };
-r.patch('/:userId', need('members.manage'), async (req, res) => {
-  const userId = idParam(req.params.userId), b = parse(req.body, { role }, { required: ['role'] });
+const record = (db, req, action, userId, label, change) =>
+  audit(db, req, { projectId: req.scope.projectId, action, entity: 'member', entityId: userId, label, ...change });
+
+export async function addMember(req, userId, role) {
+  await mayHandle(req, userId, role);
   await projectTx(req, async db => {
-    const m = await lockMember(db, req, userId);
-    mayHandle(req, m.role, b.role);
-    if (m.role === b.role) return;
-    const n = ['manager', 'member'].includes(b.role) ? 0 : await unassign(db, req.scope.projectId, userId);
-    await db.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId, b.role]);
-    await audit(db, req, { projectId: req.scope.projectId, action: 'update', entity: 'member', entityId: userId, label: m.username, before: { role: m.role }, after: { ...b, ...(n ? { unassigned_tasks: n } : {}) } });
+    const u = (await db.query('SELECT id, username FROM users WHERE id = $1 AND is_active', [userId])).rows[0];
+    if (!u) throw notFound('user_not_found');
+    await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, role]);
+    await record(db, req, 'create', u.id, u.username, { after: { role } });
   });
+}
+export const setRole = (req, userId, role) => projectTx(req, async db => {
+  const m = await lockMember(db, req, userId);
+  await mayHandle(req, userId, m.role, role);
+  if (m.role === role) return;
+  const n = ['manager', 'member'].includes(role) ? 0 : await unassign(db, req.scope.projectId, userId);
+  await db.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId, role]);
+  await record(db, req, 'update', userId, m.username, { before: { role: m.role }, after: { role, ...(n ? { unassigned_tasks: n } : {}) } });
+});
+export const removeMember = (req, userId) => projectTx(req, async db => {
+  const m = await lockMember(db, req, userId);
+  await mayHandle(req, userId, m.role);
+  const n = await unassign(db, req.scope.projectId, userId);
+  await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId]);
+  await record(db, req, 'remove', userId, m.username, { before: { role: m.role, ...(n ? { unassigned_tasks: n } : {}) } });
+});
+
+export const role = oneOf(ROLES);
+r.post('/', need('members.manage'), async (req, res) => {
+  const b = parse(req.body, { user_id: id, role }, { required: ['user_id', 'role'] });
+  await addMember(req, b.user_id, b.role);
+  res.status(201).json({ ok: true });
+});
+r.patch('/:userId', need('members.manage'), async (req, res) => {
+  await setRole(req, idParam(req.params.userId), parse(req.body, { role }, { required: ['role'] }).role);
   res.json({ ok: true });
 });
 r.delete('/:userId', need('members.manage'), async (req, res) => {
-  const userId = idParam(req.params.userId);
-  await projectTx(req, async db => {
-    const m = await lockMember(db, req, userId);
-    mayHandle(req, m.role);
-    const n = await unassign(db, req.scope.projectId, userId);
-    await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId]);
-    await audit(db, req, { projectId: req.scope.projectId, action: 'remove', entity: 'member', entityId: userId, label: m.username, before: { role: m.role, ...(n ? { unassigned_tasks: n } : {}) } });
-  });
+  await removeMember(req, idParam(req.params.userId));
   res.json({ ok: true });
 });
 

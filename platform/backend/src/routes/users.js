@@ -2,11 +2,13 @@
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
 import { requireAdmin, revokeSessions } from '../middleware/auth.js';
+import { projectScope } from '../middleware/scope.js';
 import { temporaryPassword } from '../services/crypto.js';
 import { clearFailures } from '../services/lockout.js';
 import { audit, diff } from '../services/logs.js';
 import { hashPassword } from '../services/passwords.js';
 import { bad, bool, conflict, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
+import { addMember, removeMember, role, setRole } from './members.js';
 
 const users = Router();
 users.use(requireAdmin);
@@ -29,6 +31,34 @@ const PUBLIC = `id, username, full_name, email, is_system_admin, is_active, lang
 users.get('/', async (req, res) => {
   res.json({ users: (await query(`SELECT ${PUBLIC}, (SELECT count(*)::int FROM project_members m WHERE m.user_id = u.id) AS projects
     FROM users u ORDER BY is_active DESC, full_name`)).rows });
+});
+
+// One account with its project memberships, and the projects it can still be added to.
+users.get('/:id', async (req, res) => {
+  const userId = idParam(req.params.id);
+  const user = (await query(`SELECT ${PUBLIC} FROM users WHERE id = $1`, [userId])).rows[0];
+  if (!user) throw notFound('user_not_found');
+  const memberships = (await query(`SELECT p.id, p.code, p.name_ar, p.name_en, p.status, m.role, m.added_at,
+      (SELECT count(*)::int FROM tasks t WHERE t.project_id = m.project_id AND t.assignee_id = m.user_id) AS assigned
+    FROM project_members m JOIN projects p ON p.id = m.project_id WHERE m.user_id = $1 ORDER BY (p.status = 'archived'), p.name_ar, p.id`, [userId])).rows;
+  const available = (await query(`SELECT p.id, p.code, p.name_ar, p.name_en FROM projects p WHERE p.status <> 'archived'
+    AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = p.id AND m.user_id = $1) ORDER BY p.name_ar, p.id`, [userId])).rows;
+  res.json({ user, memberships, available });
+});
+
+// The same rules as the members page of the project (routes/members.js).
+const roleOf = req => parse(req.body, { role }, { required: ['role'] }).role;
+users.post('/:id/projects/:projectId', projectScope, async (req, res) => {
+  await addMember(req, idParam(req.params.id), roleOf(req));
+  res.status(201).json({ ok: true });
+});
+users.patch('/:id/projects/:projectId', projectScope, async (req, res) => {
+  await setRole(req, idParam(req.params.id), roleOf(req));
+  res.json({ ok: true });
+});
+users.delete('/:id/projects/:projectId', projectScope, async (req, res) => {
+  await removeMember(req, idParam(req.params.id));
+  res.json({ ok: true });
 });
 
 // The temporary password is shown once to the administrator; the user must change it at the first sign-in.

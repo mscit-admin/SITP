@@ -13,7 +13,7 @@ export async function projectScope(req, res, next) {
   // the same answer whether the project does not exist or is not theirs
   if (!p || !role) throw notFound('project_not_found');
   delete p.my_role;
-  const permissions = permissionsOf(role);
+  const permissions = await permissionsOf(role);
   req.scope = { projectId, project: p, role, permissions, can: perm => permissions.includes(perm) };
   next();
 }
