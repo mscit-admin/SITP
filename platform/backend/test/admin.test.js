@@ -54,6 +54,13 @@ test('commands: first administrator, catalogue import, audit check', async () =>
   const password = /temporary password: (\S+)/.exec(out)[1];
   assert.equal((await t.client().post('/auth/login', { username: 'boss', password })).data.stage, 'done');
   await assert.rejects(run('scripts/create-admin.js', 'Bad Name', 'x'));
+  // a chosen password: checked by the same rules, and not temporary
+  const given = pw => { const p = run('scripts/create-admin.js', 'chief', 'The Chief', '--password-stdin'); p.child.stdin.end(pw + '\n'); return p; };
+  await assert.rejects(given('short1'), e => e.code === 2);
+  assert.ok(!(await given('Harbour-5521-x')).stdout.includes('Harbour'));
+  const chief = t.client();
+  assert.equal((await chief.post('/auth/login', { username: 'chief', password: 'Harbour-5521-x' })).data.stage, 'done');
+  assert.equal((await chief.get('/projects')).status, 200);
   await run('scripts/import-catalog.js', '../../backend/src/db/seed/catalog.json', 'erp', 'منظومة', 'ERP');
   const p = (await admin.get('/projects')).data.projects.find(x => x.code === 'ERP');
   // 513 functions, 156 of them excluded in the previous system → archived here
