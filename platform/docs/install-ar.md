@@ -98,23 +98,25 @@ sudo journalctl -u pmp -n 50 --no-pager
 
 ## 7. الشهادة وnginx
 
-الدخول يعمل عبر HTTPS فقط. استبدل `pmp.example.ly` في الأوامر التالية بعنوان موقعك.
+الدخول يعمل عبر HTTPS فقط. اكتب عنوان موقعك مكان `pmp.example.ly`، ونفّذ بقية أوامر هذه الخطوة في الجلسة نفسها:
+
+```bash
+PMP_DOMAIN=pmp.example.ly
+```
 
 **إن كانت لديك شهادة:** ضعها في `/etc/pmp/tls/fullchain.pem` ومفتاحها في `/etc/pmp/tls/privkey.pem`.
 
 **للتجربة أو لشبكة داخلية:** أنشئ شهادة موقّعة ذاتيًا. يعرض المتصفح تحذيرًا عند أول دخول:
 
 ```bash
-sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=pmp.example.ly" -addext "subjectAltName=DNS:pmp.example.ly" -keyout /etc/pmp/tls/privkey.pem -out /etc/pmp/tls/fullchain.pem
+sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=$PMP_DOMAIN" -addext "subjectAltName=DNS:$PMP_DOMAIN" -keyout /etc/pmp/tls/privkey.pem -out /etc/pmp/tls/fullchain.pem
 ```
 
 ثم في الحالتين:
 
 ```bash
-sudo sed 's/pmp\.example\.ly/pmp.example.ly/g' /opt/projects/SITP/platform/deploy/nginx.conf | sudo tee /etc/nginx/sites-available/pmp > /dev/null
+sudo sed "s/pmp\.example\.ly/$PMP_DOMAIN/g" /opt/projects/SITP/platform/deploy/nginx.conf | sudo tee /etc/nginx/sites-available/pmp > /dev/null
 ```
-
-في الأمر السابق غيّر العنوان **الثاني** فقط (الذي بلا شرطات مائلة).
 
 ```bash
 sudo ln -sf /etc/nginx/sites-available/pmp /etc/nginx/sites-enabled/pmp && sudo nginx -t && sudo systemctl reload nginx
