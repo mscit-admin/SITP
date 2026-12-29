@@ -26,6 +26,8 @@ export default function Schedule({ p }) {
               {d.late !== null && <dd className={'small ' + (d.late > 0 ? 'bad-text' : 'muted')}>{d.late > 0 ? t('forecast_late', { n: d.late }) : t('forecast_ok')}</dd>}
               {d.forecast && d.pace !== null && d.pct < 100 && <dd className="muted small">{t('pace')}: {t('pace_value', { n: d.pace })}</dd>}</div>
             <div><dt>{t('due_date')}</dt><dd className="fig">{day(d.due_date)}</dd></div>
+            {d.effort.total > 0 && <div><dt>{t('effort')}</dt><dd className="fig"><bdi className="num">{d.effort.left}</bdi></dd><dd className="muted small">{t('effort_value', d.effort)}</dd>
+              {d.effort.missing > 0 && <dd className="muted small">{t('effort_missing', { n: d.effort.missing })}</dd>}</div>}
           </dl>
           <section className="card block"><h2>{t('curve_title')}</h2>
             {d.curve.length && d.pct !== null ? <ProgressCurve d={d} /> : <p className="muted">{t('no_plan')}</p>}

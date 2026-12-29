@@ -5,7 +5,7 @@ const num = d => Date.parse(d + 'T00:00:00Z') / 86_400_000;
 const iso = n => new Date(n * 86_400_000).toISOString().slice(0, 10);
 const H = 260, TOP = 12, BOTTOM = 28, SIDE = 44;
 
-// Planned against actual progress (S-curve). Time runs left to right in both languages, like the dates in a Gantt chart.
+// Planned against actual progress (S-curve). Time runs left to right in both languages, as usual for line charts.
 export default function ProgressCurve({ d }) {
   const { t, day, shortDay, lang } = useI18n();
   const box = useRef(null), [w, setW] = useState(0), [at, setAt] = useState(null);

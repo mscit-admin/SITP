@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
-import { Check, Confirm, Dialog, Form, Area, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
+import { Check, Confirm, Dialog, Filter, Form, Area, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
@@ -59,7 +59,7 @@ export default function Tasks({ p }) {
               return (
                 <tr key={x.id} className={x.archived_at ? 'dim' : ''}>
                   {edit && <td><input type="checkbox" aria-label={t('select_task', { name })} disabled={!!x.archived_at} checked={picked.includes(x.id)} onChange={e => setPicked(e.target.checked ? [...picked, x.id] : picked.filter(i => i !== x.id))} /></td>}
-                  <td className="t-name"><strong>{name}</strong> {x.archived_at && <Tag>{t('archived')}</Tag>}<div className="muted small">{nm(x, 'component')}</div></td>
+                  <td className="t-name"><strong>{name}</strong> {x.archived_at && <Tag>{t('archived')}</Tag>}<div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}</td>
                   <td>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</td>
                   <td className="nowrap">{x.planned_due && <div>{day(x.planned_due)}</div>}<Schedule s={x.schedule} /></td>
                   <td><Percent key={x.version} value={x.percent} disabled={!on} label={`${t('percent')}: ${name}`} onSave={v => patch(x, { percent: v })} /></td>
@@ -90,7 +90,7 @@ export default function Tasks({ p }) {
 }
 
 // a disabled assignee stays selectable for the task that already has them
-const withCurrent = (people, x) => (x.assignee_id && !people.some(([id]) => id === x.assignee_id) ? [...people, [x.assignee_id, x.assignee_name]] : people);
+export const withCurrent = (people, x) => (x.assignee_id && !people.some(([id]) => id === x.assignee_id) ? [...people, [x.assignee_id, x.assignee_name]] : people);
 
 function PlanForm({ p, ids, people, onClose, onSaved }) {
   const { t } = useI18n();
@@ -112,11 +112,6 @@ function PlanForm({ p, ids, people, onClose, onSaved }) {
     </Dialog>
   );
 }
-
-const Filter = ({ label, value, onChange, options }) => {
-  const { t } = useI18n();
-  return <select aria-label={label} value={value} onChange={e => onChange(e.target.value)}><option value="">{label}: {t('all')}</option>{options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>;
-};
 
 // Saved when the field is left or Enter is pressed, not on every key.
 function Percent({ value, disabled, label, onSave }) {

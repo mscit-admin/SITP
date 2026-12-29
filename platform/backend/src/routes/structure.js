@@ -2,9 +2,11 @@
 import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
+import { moveTo, STAGES } from '../services/board.js';
 import { today } from '../services/calendar.js';
 import { audit } from '../services/logs.js';
 import { notifyAssigned } from '../services/notifications.js';
+import { planOf, setDependencies } from '../services/plan.js';
 import { addNote, create, labelOf, listNotes, listTasks, scheduleOf, setArchived, update } from '../services/structure.js';
 import { bad, date, forbidden, id, idParam, integer, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
 
@@ -15,12 +17,16 @@ const REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'];
 const common = { weight: number(0, 100000), sort: integer(-100000, 100000) };
 const names = { name_ar: text(200, { required: true }), name_en: text(200, { required: true }) };
 const PLAN = { assignee_id: (v, f) => (v === null ? null : id(v, f)), planned_start: date, planned_due: date };
+const idList = min => (v, f) => {
+  if (!Array.isArray(v) || v.length < min || v.length > 200) throw bad('invalid_field', { field: f });
+  return [...new Set(v.map(x => id(x, f)))].sort((a, b) => a - b);
+};
 const ACTUAL = { actual_start: date, actual_done: date };
 const SPEC = {
   group: { ...names, ...common },
   component: { ...names, ...common, group_id: id },
   task: { title_ar: text(300, { required: true }), title_en: text(300, { required: true }), description: text(5000),
-    ...common, component_id: id, ...PLAN },
+    ...common, component_id: id, ...PLAN, effort_hours: (v, f) => (v === null || v === '' ? null : number(0, 100000)(v, f)), depends_on: idList(0) },
   milestone: { ...names, due_date: requiredDate, done_date: date },
 };
 const REQUIRED = { group: ['name_ar', 'name_en'], component: ['name_ar', 'name_en', 'group_id'], task: ['title_ar', 'title_en', 'component_id'],
@@ -57,12 +63,13 @@ const record = (db, req, level, action, row, change = {}) =>
 for (const [level, base, perm] of [['group', '/groups', 'structure.edit'], ['component', '/components', 'structure.edit'], ['task', '/tasks', 'structure.edit'],
   ['milestone', '/milestones', 'time.set']]) {
   r.post(base, need(perm), async (req, res) => {
-    const fields = parse(req.body, SPEC[level], { required: REQUIRED[level] });
+    const { depends_on, ...fields } = parse(req.body, SPEC[level], { required: REQUIRED[level] });
     checkDates(fields);
     res.status(201).json(await projectTx(req, async db => {
       const row = await create(db, req.scope.projectId, level, fields);
       if (level === 'task') await assigned(db, req, row);
-      await record(db, req, level, 'create', row, { after: fields });
+      const deps = depends_on?.length ? await setDependencies(db, req.scope.projectId, row.id, depends_on) : null;
+      await record(db, req, level, 'create', row, { after: { ...fields, ...deps?.after } });
       return row;
     }));
   });
@@ -90,28 +97,43 @@ for (const [level, base, perm] of [['group', '/groups', 'structure.edit'], ['com
 // A task edit needs the permission of every kind of field it touches; `version` is the one the user was looking at.
 r.patch('/tasks/:id', need('task.progress'), async (req, res) => {
   const taskId = idParam(req.params.id);
-  const { version, ...fields } = parse(req.body, { ...SPEC.task, ...ACTUAL, ...PROGRESS, version: integer(1, 2147483647) }, { required: ['version'] });
-  if (!Object.keys(fields).length) throw bad('nothing_to_change');
-  if (Object.keys(fields).some(k => k in SPEC.task || k in ACTUAL) && !req.scope.can('structure.edit')) throw forbidden({ permission: 'structure.edit' });
+  const { version, depends_on, ...fields } = parse(req.body, { ...SPEC.task, ...ACTUAL, ...PROGRESS, version: integer(1, 2147483647) }, { required: ['version'] });
+  if (!Object.keys(fields).length && !depends_on) throw bad('nothing_to_change');
+  if ((depends_on || Object.keys(fields).some(k => k in SPEC.task || k in ACTUAL)) && !req.scope.can('structure.edit')) throw forbidden({ permission: 'structure.edit' });
   if (['approved', 'changes_requested'].includes(fields.review_status) && !req.scope.can('task.approve')) throw forbidden({ permission: 'task.approve' });
   res.json(await projectTx(req, async db => {
     const { row, change } = await update(db, req.scope.projectId, 'task', taskId, fields, { version, prepare: (old, f) => {
       if (old.assignee_id !== req.user.id && !req.scope.can('task.progress.any')) throw forbidden({ reason: 'not_assigned' });
+      if (old.review_status === 'approved' && f.review_status && f.review_status !== 'approved' && !req.scope.can('task.approve')) throw forbidden({ permission: 'task.approve' });
       return prepareTask(old, f);
     } });
     if (change?.after.assignee_id) await assigned(db, req, row);
+    const deps = depends_on ? await setDependencies(db, req.scope.projectId, taskId, depends_on) : null;
+    if (change || deps) await record(db, req, 'task', 'update', row, { before: { ...change?.before, ...deps?.before }, after: { ...change?.after, ...deps?.after } });
+    return row;
+  }));
+});
+
+// Board: move a task to another column (services/board.js says what that changes).
+r.post('/tasks/:id/move', need('task.progress'), async (req, res) => {
+  const taskId = idParam(req.params.id);
+  const { version, stage, percent } = parse(req.body, { stage: oneOf(STAGES), percent: integer(1, 99), version: integer(1, 2147483647) }, { required: ['stage', 'version'] });
+  res.json(await projectTx(req, async db => {
+    const { row, change } = await update(db, req.scope.projectId, 'task', taskId, {}, { version, prepare: old => {
+      if (old.assignee_id !== req.user.id && !req.scope.can('task.progress.any')) throw forbidden({ reason: 'not_assigned' });
+      return prepareTask(old, moveTo(old, stage, { percent, mayApprove: req.scope.can('task.approve'), day: today() }));
+    } });
     if (change) await record(db, req, 'task', 'update', row, change);
     return row;
   }));
 });
 
+// Board and Gantt chart
+r.get('/plan', need('task.view'), async (req, res) => res.json(await planOf({ query }, req.scope.projectId)));
+
 // The same person or dates for many tasks at once (assigning an imported catalogue). All or nothing.
-const ids = (v, f) => {
-  if (!Array.isArray(v) || !v.length || v.length > 200) throw bad('invalid_field', { field: f });
-  return [...new Set(v.map(x => id(x, f)))].sort((a, b) => a - b);
-};
 r.post('/tasks/plan', need('structure.edit'), async (req, res) => {
-  const { task_ids, ...fields } = parse(req.body, { task_ids: ids, ...PLAN }, { required: ['task_ids'] });
+  const { task_ids, ...fields } = parse(req.body, { task_ids: idList(1), ...PLAN }, { required: ['task_ids'] });
   if (!Object.keys(fields).length) throw bad('nothing_to_change');
   res.json(await projectTx(req, async db => {
     let changed = 0;

@@ -80,6 +80,13 @@ const ar = {
   calendar_note: 'تُحسب المدد والتأخير على أيام العمل فقط، لكل المشاريع. أضف عطلات كل سنة بتواريخها، ومنها عطلات التقويم الهجري.', remove_holiday_ask: 'إزالة عطلة «{name}» ({day})؟',
   field_unassigned_tasks: 'مهام أصبحت بلا مسؤول', field_day: 'اليوم', field_weekend: 'أيام العطلة', ent_milestone: 'معلم', ent_calendar: 'تقويم العمل', ent_holiday: 'عطلة',
   err_milestone_not_found: 'المعلم غير موجود', err_assignee_not_member: 'المسؤول يجب أن يكون مديرًا أو عضوًا نشطًا في المشروع', err_actual_in_future: 'التاريخ الفعلي لا يكون في المستقبل', err_done_before_start: 'الإنجاز الفعلي يحتاج بدءًا فعليًا لا يأتي بعده', err_done_requires_100: 'تاريخ الإنجاز الفعلي يلازم إنجاز 100%', err_not_assigned: 'تستطيع تحديث المهام المسندة إليك فقط', err_invalid_holiday_range: 'مدة العطلة من يوم إلى 31 يومًا، والنهاية لا تسبق البداية', err_holiday_exists: 'يوجد يوم عطلة مسجّل ضمن هذه الفترة',
+  // board, Gantt, dependencies
+  board: 'اللوحة', gantt: 'مخطط Gantt', stage: 'المرحلة', stage_todo: 'لم تبدأ', stage_doing: 'قيد التنفيذ', stage_review: 'للمراجعة', stage_done: 'معتمدة', move_to: 'نقل إلى…', move_task: 'نقل: {name}', empty_column: 'لا توجد مهام', show_more_n: 'عرض المزيد ({n})',
+  to_todo_ask: 'إعادة «{name}» إلى «لم تبدأ»؟', to_todo_note: 'تعود نسبة إنجازها من {n}% إلى صفر.', reopen_title: 'إعادة فتح: {name}', reopen_text: 'المهمة مكتملة. ما نسبة إنجازها الآن (1–99)؟', move: 'نقل',
+  depends_on: 'تعتمد على', depends_hint: 'مهام يجب أن تنتهي قبل بدء هذه المهمة', find_task: 'ابحث عن مهمة', remove_dep: 'إزالة: {name}', waiting_n: 'تنتظر: {n}', waiting_hint: 'مهام غير مكتملة تعتمد عليها هذه المهمة',
+  effort_hours: 'الجهد المقدّر (ساعات)', effort: 'الجهد المتبقي', effort_value: '{left} من {total} ساعة', effort_missing: 'مهام مفتوحة بلا تقدير: {n}',
+  zoom: 'المقياس', zoom_day: 'أيام', zoom_week: 'أسابيع', zoom_month: 'أشهر', go_today: 'اليوم', gantt_empty: 'أضف تواريخ استحقاق للمهام لتظهر في المخطط.', gantt_undated: 'مهام بلا استحقاق لا تظهر هنا: {n}', conflicts_n: 'مواعيد تتعارض مع الاعتماديات: {n}', conflict_line: '«{task}» مخططة قبل انتهاء «{before}»', planned_dates: 'المخطط', no_start: 'دون بدء مخطط',
+  err_percent_required: 'أدخل نسبة الإنجاز الجديدة (1–99)', err_dependency_circle: 'هذه الاعتمادية تصنع حلقة: المهمتان تنتظر كل منهما الأخرى',
 };
 
 const en = {
@@ -152,6 +159,12 @@ const en = {
   calendar_note: 'Durations and delays count working days only, in all projects. Add the holidays of each year with their dates, including those of the Hijri calendar.', remove_holiday_ask: 'Remove the holiday “{name}” ({day})?',
   field_unassigned_tasks: 'Tasks left without an assignee', field_day: 'Day', field_weekend: 'Days off', ent_milestone: 'milestone', ent_calendar: 'working calendar', ent_holiday: 'holiday',
   err_milestone_not_found: 'Milestone not found', err_assignee_not_member: 'The assignee must be an active manager or member of the project', err_actual_in_future: 'An actual date cannot be in the future', err_done_before_start: 'An actual finish needs an actual start that is not after it', err_done_requires_100: 'An actual finish date goes with 100% progress', err_not_assigned: 'You can update only the tasks assigned to you', err_invalid_holiday_range: 'A holiday lasts 1 to 31 days, and cannot end before it starts', err_holiday_exists: 'A holiday is already recorded in this period',
+  board: 'Board', gantt: 'Gantt chart', stage: 'Stage', stage_todo: 'Not started', stage_doing: 'In progress', stage_review: 'For review', stage_done: 'Approved', move_to: 'Move to…', move_task: 'Move: {name}', empty_column: 'No tasks', show_more_n: 'Show more ({n})',
+  to_todo_ask: 'Move “{name}” back to “Not started”?', to_todo_note: 'Its progress goes from {n}% back to zero.', reopen_title: 'Reopen: {name}', reopen_text: 'The task is complete. What is its progress now (1–99)?', move: 'Move',
+  depends_on: 'Depends on', depends_hint: 'Tasks that have to finish before this one starts', find_task: 'Find a task', remove_dep: 'Remove: {name}', waiting_n: 'Waiting for: {n}', waiting_hint: 'Unfinished tasks this one depends on',
+  effort_hours: 'Estimated effort (hours)', effort: 'Effort left', effort_value: '{left} of {total} hours', effort_missing: 'Open tasks without an estimate: {n}',
+  zoom: 'Scale', zoom_day: 'Days', zoom_week: 'Weeks', zoom_month: 'Months', go_today: 'Today', gantt_empty: 'Add due dates to the tasks to see them in the chart.', gantt_undated: 'Tasks without a due date are not shown: {n}', conflicts_n: 'Dates that contradict a dependency: {n}', conflict_line: '“{task}” is planned before “{before}” ends', planned_dates: 'Planned', no_start: 'no planned start',
+  err_percent_required: 'Enter the new progress (1–99)', err_dependency_circle: 'This dependency makes a circle: the tasks would wait for each other',
 };
 
 export const messages = { ar, en };

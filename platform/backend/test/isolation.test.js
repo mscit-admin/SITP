@@ -41,7 +41,7 @@ test('a project of others answers exactly like one that does not exist, on every
     ...[['groups', A.group], ['components', A.comp], ['tasks', A.task], ['milestones', A.milestone]].flatMap(([k, x]) => [['POST', '/' + k, {}],
       ['POST', `/${k}/${x.id}/archive`, {}], ['POST', `/${k}/${x.id}/restore`, {}]]),
     ['PATCH', `/groups/${A.group.id}`, { weight: 2 }], ['PATCH', `/components/${A.comp.id}`, { weight: 2 }],
-    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }]];
+    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['GET', '/plan'], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }]];
   for (const [m, path, body] of routes) {
     const theirs = await c.call(m, A.url + path, body), none = await c.call(m, '/projects/999999' + path, body);
     assert.equal(theirs.status, 404, `${m} ${path}`);
@@ -61,7 +61,8 @@ test('ids of another project do not exist inside one\'s own project', async () =
     ['PATCH', `/components/${B.comp.id}`, { group_id: A.group.id }], ['PATCH', `/tasks/${B.task.id}`, { component_id: A.comp.id, version: 1 }],
     ['PATCH', `/members/${A.mgr}`, { role: 'member' }], ['DELETE', `/members/${A.mgr}`],
     ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['POST', `/milestones/${A.milestone.id}/archive`, {}],
-    ['POST', '/tasks/plan', { task_ids: [B.task.id, A.task.id], planned_due: '2030-01-01' }],
+    ['POST', '/tasks/plan', { task_ids: [B.task.id, A.task.id], planned_due: '2030-01-01' }], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }],
+    ['PATCH', `/tasks/${B.task.id}`, { depends_on: [A.task.id], version: 1 }], ['POST', '/tasks', { title_ar: 'x', title_en: 'x', component_id: B.comp.id, depends_on: [A.task.id] }],
   ]) assert.equal((await c.call(m, B.url + path, body)).status, 404, `${m} ${path}`);
   assert.equal((await c.get(`${B.url}/tasks?component_id=${A.comp.id}`)).data.total, 0);
   // someone from outside cannot be assigned
@@ -74,6 +75,7 @@ test('ids of another project do not exist inside one\'s own project', async () =
 
 test('the database itself refuses a child under another project\'s parent', async () => {
   await assert.rejects(t.pool.query(`INSERT INTO tasks(project_id, component_id, title_ar, title_en) VALUES ($1,$2,'x','x')`, [B.id, A.comp.id]), /foreign key/);
+  await assert.rejects(t.pool.query('INSERT INTO task_dependencies VALUES ($1,$2,$3)', [B.id, B.task.id, A.task.id]), /foreign key/);
   await assert.rejects(t.pool.query('UPDATE tasks SET assignee_id=$1 WHERE id=$2', [A.mgr, B.task.id]), /foreign key/);
   await assert.rejects(t.pool.query('UPDATE components SET group_id=$1 WHERE id=$2', [A.group.id, B.comp.id]), /foreign key/);
   await assert.rejects(t.pool.query(`INSERT INTO task_notes(project_id, task_id, text, by_id, by_name) VALUES ($1,$2,'x',$3,'x')`, [B.id, A.task.id, A.mgr]), /foreign key/);
@@ -85,7 +87,7 @@ test('lists, search and audit show only one\'s own project', async () => {
     const list = (await c.get('/projects')).data.projects;
     assert.deepEqual(list.map(p => p.code), [code], who);
     const own = code === 'A1' ? A : B;
-    for (const path of ['', '/tasks', '/tasks?q=secret', '/schedule', '/audit', '/members']) {
+    for (const path of ['', '/tasks', '/tasks?q=secret', '/schedule', '/plan', '/audit', '/members']) {
       const r = await c.get(own.url + path);
       assert.ok(!JSON.stringify(r.data).toLowerCase().includes(`secret-${other}`) && !JSON.stringify(r.data).includes(`${other}-`), `${who} ${path}`);
     }
@@ -106,6 +108,10 @@ test('roles: member updates progress only, observer reads, client sees overall p
   assert.equal(await status('member', 'PATCH', task, { actual_start: '2020-01-01', version: await v() }), 403);
   assert.equal(await status('member', 'PATCH', task, { review_status: 'approved', version: await v() }), 403);
   assert.equal(await status('mgr', 'PATCH', task, { review_status: 'approved', version: await v() }), 200);
+  // only an approver takes an approval back
+  assert.equal(await status('member', 'PATCH', task, { review_status: 'in_review', version: await v() }), 403);
+  assert.equal(await status('member', 'PATCH', task, { depends_on: [], version: await v() }), 403);
+  assert.equal(await status('observer', 'POST', task + '/move', { stage: 'doing', version: await v() }), 403);
   assert.equal(await status('member', 'POST', task + '/notes', { text: 'ok' }), 201);
   for (const who of ['member', 'observer', 'client']) {
     assert.equal(await status(who, 'POST', url + '/groups', { name_ar: 'x', name_en: 'x' }), 403);
@@ -119,7 +125,7 @@ test('roles: member updates progress only, observer reads, client sees overall p
   assert.equal(await status('observer', 'GET', url + '/tasks'), 200);
   assert.equal(await status('observer', 'PATCH', task, { percent: 1, version: await v() }), 403);
   assert.equal(await status('observer', 'POST', task + '/notes', { text: 'x' }), 403);
-  for (const p of ['/tasks', '/members', '/schedule', `/tasks/${A.task.id}/notes`]) assert.equal(await status('client', 'GET', url + p), 403);
+  for (const p of ['/tasks', '/members', '/schedule', '/plan', `/tasks/${A.task.id}/notes`]) assert.equal(await status('client', 'GET', url + p), 403);
 
   const seen = (await people['a1-client'].get(url)).data;
   assert.equal(seen.pct, 60);

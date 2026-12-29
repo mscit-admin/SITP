@@ -43,8 +43,9 @@ const LEVELS = {
   milestone: { table: 'milestones', label: 'name_ar' },
 };
 
+// NO KEY: a new row may still refer to this one meanwhile (a dependency), which would otherwise end in a deadlock.
 const load = async (db, projectId, level, id) => {
-  const row = await one(db, `SELECT * FROM ${LEVELS[level].table} WHERE project_id = $1 AND id = $2 FOR UPDATE`, [projectId, id]);
+  const row = await one(db, `SELECT * FROM ${LEVELS[level].table} WHERE project_id = $1 AND id = $2 FOR NO KEY UPDATE`, [projectId, id]);
   if (!row) throw notFound(level + '_not_found');
   return row;
 };
@@ -127,13 +128,18 @@ export async function listTasks(db, projectId, { componentId, groupId, search, t
   const total = (await one(db, `SELECT count(*)::int AS n ${TASK_FROM} WHERE ${cond}`, p)).n;
   const rows = (await db.query(`SELECT t.*, c.name_ar AS component_ar, c.name_en AS component_en,
       (SELECT full_name FROM users u WHERE u.id = t.assignee_id) AS assignee_name,
+      (SELECT coalesce(json_agg(json_build_object('id', b.id, 'title_ar', b.title_ar, 'title_en', b.title_en) ORDER BY b.id), '[]')
+        FROM task_dependencies d JOIN tasks b ON b.project_id = d.project_id AND b.id = d.depends_on_id AND b.archived_at IS NULL
+          JOIN components bc ON bc.project_id = b.project_id AND bc.id = b.component_id AND bc.archived_at IS NULL
+          JOIN groups bg ON bg.project_id = bc.project_id AND bg.id = bc.group_id AND bg.archived_at IS NULL
+        WHERE d.project_id = t.project_id AND d.task_id = t.id) AS depends_on,
       (SELECT count(*)::int FROM task_notes n WHERE n.project_id = t.project_id AND n.task_id = t.id) AS notes
     ${TASK_FROM} WHERE ${cond} ORDER BY g.sort, g.id, c.sort, c.id, t.sort, t.id
     LIMIT $${p.length + 1} OFFSET $${p.length + 2}`, [...p, limit, offset])).rows;
   return { total, tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) };
 }
 const openTasks = async (db, projectId) => (await db.query(`SELECT t.id, t.component_id, t.weight, t.percent, t.planned_start, t.planned_due,
-    t.actual_start, t.actual_done, t.assignee_id, t.title_ar, t.title_en ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows;
+    t.actual_start, t.actual_done, t.assignee_id, t.effort_hours, t.title_ar, t.title_en ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows;
 
 // ---- time ----
 export async function scheduleOf(db, project) {
@@ -148,9 +154,15 @@ export async function scheduleOf(db, project) {
   const attention = states.filter(x => ['overdue', 'at_risk'].includes(x.s.state))
     .sort((a, b) => b.s.late - a.s.late || (a.t.planned_due < b.t.planned_due ? -1 : 1)).slice(0, 8)
     .map(({ t, s }) => ({ id: t.id, component_id: t.component_id, title_ar: t.title_ar, title_en: t.title_en, percent: t.percent, planned_due: t.planned_due, assignee_name: names.get(t.assignee_id) ?? null, schedule: s }));
-  return { ...projectSchedule({ project, tree, tasks, snapshots, cal, day }), counts, attention,
+  return { ...projectSchedule({ project, tree, tasks, snapshots, cal, day }), counts, attention, effort: effortOf(tasks),
     milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })) };
 }
+
+// Estimated hours: all, and what is left of them. missing: open tasks without an estimate, which neither figure covers.
+const effortOf = tasks => {
+  const known = tasks.filter(t => t.effort_hours !== null), sum = f => Math.round(known.reduce((a, t) => a + f(t), 0) * 10) / 10;
+  return { total: sum(t => t.effort_hours), left: sum(t => t.effort_hours * (1 - t.percent / 100)), missing: tasks.filter(t => t.effort_hours === null && t.percent < 100).length };
+};
 
 // Overdue tasks per project, for the project list.
 export async function overdueCounts(db, projectIds) {

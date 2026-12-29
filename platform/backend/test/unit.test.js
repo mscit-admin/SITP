@@ -60,12 +60,12 @@ test('both languages have the same keys, and every error code of the server has 
 });
 
 test('every query on project data names project_id', () => {
-  for (const f of ['services/structure.js', 'routes/members.js', 'routes/projects.js']) {
+  for (const f of ['services/structure.js', 'services/plan.js', 'routes/members.js', 'routes/projects.js']) {
     // ${...} parts are flattened first (they may hold templates of their own); a table chosen at run time counts as `tasks`
     const src = fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
       .replace(/\$\{(?:[^{}`]|`[^`]*`|\{[^}]*\})*\}/g, m => (/^\$\{(table\}|LEVELS)/.test(m) ? 'tasks' : '?'));
     const statements = [...src.matchAll(/`([^`]*)`|'((?:SELECT|INSERT|UPDATE|DELETE)[^']*)'/g)].map(m => m[1] ?? m[2])
-      .filter(s => /\b(FROM|JOIN|INTO|UPDATE)\s+(groups|components|tasks|task_notes|project_members|milestones|project_snapshots)\b/.test(s));
+      .filter(s => /\b(FROM|JOIN|INTO|UPDATE)\s+(groups|components|tasks|task_notes|project_members|milestones|task_dependencies|project_snapshots)\b/.test(s));
     assert.ok(statements.length > 1, f);
     for (const s of statements) assert.match(s, /project_id/, `${f}: ${s}`);
   }
