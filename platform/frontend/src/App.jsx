@@ -2,6 +2,7 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react';
 import { useI18n } from './i18n/index.jsx';
 import { api } from './lib/api.js';
+import { Logo, useBranding } from './lib/branding.jsx';
 import { useSession } from './lib/session.jsx';
 import AnnouncementBar from './components/AnnouncementBar.jsx';
 import Admin from './pages/admin/Admin.jsx';
@@ -32,8 +33,8 @@ function Bell() {
 
 export default function App() {
   const { t, errText } = useI18n();
-  const s = useSession();
-  if (s.stage === 'loading') return <p className="empty muted">{t('loading')}</p>;
+  const s = useSession(), brand = useBranding();
+  if (s.stage === 'loading' || !brand.ready) return <p className="empty muted">{t('loading')}</p>;
   if (s.stage === 'error') return <div className="empty" role="alert"><p>{errText(s.error)}</p><button className="btn" onClick={s.refresh}>{t('retry')}</button></div>;
   if (s.stage !== 'done') return <SignIn />;
   if (s.user.must_change_password) {
@@ -43,7 +44,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <NavLink to="/projects" className="brand">{t('app')}</NavLink>
+        <NavLink to="/projects" className="brand"><Logo src={brand.logo} />{t('app')}</NavLink>
         <nav aria-label={t('main_menu')}>
           <NavLink to="/projects">{t('projects')}</NavLink>
           <NavLink to="/my-tasks">{t('my_tasks')}</NavLink>

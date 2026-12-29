@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { useBranding } from '../lib/branding.jsx';
 import * as adminAudit from './admin/audit.js';
 import * as adminBranding from './admin/branding.js';
 import * as adminSecurity from './admin/security.js';
@@ -10,20 +11,23 @@ import { messages as base } from './messages.js';
 const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem];
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
+export const builtIn = (lang, key = 'app') => messages[lang][key];        // before the changes of the branding page
+
 const Ctx = createContext(null);
 const KEY = 'pmp.lang';
 const stored = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
 
 export function I18nProvider({ children }) {
   const [lang, setLangState] = useState(() => (stored() === 'en' ? 'en' : 'ar'));
+  const brand = useBranding(), app = brand['name_' + lang] || builtIn(lang);
   useEffect(() => {
     document.documentElement.lang = lang;
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
-    document.title = messages[lang].app;
   }, [lang]);
+  useEffect(() => { if (brand.ready) document.title = app; }, [app, brand.ready]);
 
   const value = useMemo(() => {
-    const dict = messages[lang], locale = lang === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB';
+    const dict = { ...messages[lang], app }, locale = lang === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB';
     const t = (key, vars) => Object.entries(vars ?? {}).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), dict[key] ?? key);
     const field = f => dict['field_' + f] ?? dict[f] ?? f;
     return {
@@ -42,7 +46,7 @@ export function I18nProvider({ children }) {
       day: d => (d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString(locale, { dateStyle: 'medium' }) : '—'),
       time: d => (d ? new Date(d).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—'),
     };
-  }, [lang]);
+  }, [lang, app]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 export const useI18n = () => useContext(Ctx);
