@@ -38,8 +38,8 @@ const ar = {
   page_of: '{from}–{to} من {total}', next: 'التالي', previous: 'السابق',
   // members
   role: 'الدور', role_admin: 'مدير النظام', role_manager: 'مدير مشروع', role_member: 'عضو', role_observer: 'مراقب', role_client: 'عميل',
-  role_hint_manager: 'يدير الهيكل والأعضاء ويعتمد المهام', role_hint_member: 'يحدّث التقدّم ويضيف الملاحظات', role_hint_observer: 'قراءة فقط', role_hint_client: 'يرى نسبة التقدّم العامة فقط',
-  add_member: 'إضافة عضو', find_user: 'ابحث بالاسم أو اسم المستخدم (حرفان على الأقل)', no_matches: 'لا نتائج', remove_member_ask: 'إزالة {name} من المشروع؟', remove_member_note: 'يفقد الوصول إلى المشروع فورًا. تبقى ملاحظاته وسجل عمله.',
+  role_hint_manager: 'يدير الهيكل والأعضاء ويعتمد المهام', role_hint_member: 'يحدّث المهام المسندة إليه ويضيف الملاحظات', role_hint_observer: 'قراءة فقط', role_hint_client: 'يرى نسبة التقدّم العامة فقط',
+  add_member: 'إضافة عضو', find_user: 'ابحث بالاسم أو اسم المستخدم (حرفان على الأقل)', no_matches: 'لا نتائج', remove_member_ask: 'إزالة {name} من المشروع؟', remove_member_note: 'يفقد الوصول إلى المشروع فورًا. تبقى ملاحظاته وسجل عمله، وتصبح مهامه بلا مسؤول.',
   managers_by_admin: 'تعيين مدراء المشروع أو إزالتهم من صلاحية مدير النظام فقط.', name: 'الاسم', disabled: 'معطّل',
   // users
   new_user: 'مستخدم جديد', username: 'اسم المستخدم', full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', system_admin: 'مدير النظام', active: 'نشط', language: 'اللغة', last_login: 'آخر دخول', never: 'لم يدخل بعد', two_factor: 'التحقق بخطوتين', paused: 'موقوف مؤقتًا',
@@ -64,6 +64,22 @@ const ar = {
   err_project_archived: 'المشروع مؤرشف وللقراءة فقط', err_parent_archived: 'العنصر الأعلى مؤرشف. استعده أولًا.', err_item_archived: 'العنصر مؤرشف. استعده أولًا.', err_already_archived: 'العنصر مؤرشف بالفعل', err_not_archived: 'العنصر غير مؤرشف',
   err_changed_meanwhile: 'عدّل شخص آخر هذه المهمة قبلك. عُرضت أحدث نسخة، فراجعها ثم أعد التعديل.', err_passed_requires_100: 'حالة «نجح» تتطلب إنجاز 100%', err_due_before_start: 'تاريخ الاستحقاق قبل تاريخ البدء', err_invalid_code_format: 'رمز المشروع: حرفان على الأقل من A-Z و0-9 و- و_',
   err_code_taken: 'رمز المشروع مستخدم', err_username_taken: 'اسم المستخدم مستخدم', err_email_taken: 'البريد مستخدم لحساب آخر', err_already_member: 'المستخدم عضو في المشروع بالفعل', err_invalid_username: 'اسم المستخدم: حرفان على الأقل من a-z و0-9 و. و- و_', err_invalid_email: 'البريد الإلكتروني غير صالح', err_last_admin: 'هذا آخر مدير نظام نشط. عيّن مديرًا آخر أولًا.', err_use_profile: 'استخدم صفحة «حسابي» لحسابك',
+  // time
+  schedule: 'الجدول الزمني', assignee: 'المسؤول', assignee_id: 'المسؤول', unassigned: 'بلا مسؤول', mine: 'مهامي', planned_start: 'البدء المخطط', planned_due: 'الاستحقاق', actual_start: 'البدء الفعلي', actual_done: 'الإنجاز الفعلي',
+  schedule_state: 'حالة الموعد', s_overdue: 'متأخرة', s_at_risk: 'معرّضة للتأخر', s_on_track: 'في موعدها', s_no_date: 'بلا موعد', s_done: 'مكتملة', s_due_soon: 'يقترب', s_upcoming: 'قادم', m_done: 'تحقّق', m_overdue: 'متأخر', m_days_late: 'متأخر: {n} (أيام عمل)',
+  days_late: 'متأخرة: {n} (أيام عمل)', days_left: 'المتبقي: {n} (أيام عمل)', overdue_n: 'متأخرة: {n}',
+  selected_n: 'المحدد: {n}', select_task: 'تحديد: {name}', select_all: 'تحديد كل مهام الصفحة', plan_selected: 'إسناد وجدولة', plan_hint: 'يتغير ما تملؤه فقط، ويبقى الباقي كما هو.', keep: 'بلا تغيير', plan_done: 'عُدّلت المهام: {n}',
+  curve_title: 'الإنجاز المخطط والفعلي', planned: 'المخطط', actual: 'الفعلي', forecast: 'التوقّع', today: 'اليوم', date: 'التاريخ', show_table: 'عرض الأرقام في جدول', no_plan: 'أضف تاريخ استحقاق للمشروع أو للمهام ليظهر المنحنى.',
+  planned_now: 'المخطط حتى الآن', gap: 'الفرق عن المخطط', points: 'نقطة', forecast_date: 'موعد الإنجاز المتوقع', no_forecast: 'لا يتوفر بعد: يلزم تقدّم على مدى 5 أيام عمل', forecast_late: 'بعد الموعد بـ {n} (أيام عمل)', forecast_ok: 'ضمن الموعد', pace: 'الوتيرة', pace_value: '{n}% لكل يوم عمل',
+  undated_note: 'مهام بلا موعد خاص بها: {n}. تُحسب في المخطط على تواريخ المشروع إن وُجدت.', attention: 'تحتاج إلى متابعة', no_attention: 'لا توجد مهام متأخرة أو معرّضة للتأخر',
+  milestones: 'المعالم', milestone: 'المعلم', add_milestone: 'إضافة معلم', no_milestones: 'لا توجد معالم بعد', done_date: 'تاريخ التحقق', mark_done: 'تحقّق اليوم',
+  my_tasks: 'مهامي', no_my_tasks: 'لا توجد مهام مفتوحة مسندة إليك',
+  notifications: 'التنبيهات', unread_n: 'غير المقروءة: {n}', no_notifications: 'لا توجد تنبيهات', mark_read: 'تعليم الكل كمقروء', new: 'جديد',
+  n_assigned: 'أُسندت إليك مهمة', n_due_soon: 'يقترب موعد مهمة', n_overdue: 'تأخرت مهمة', n_milestone_due_soon: 'يقترب موعد معلم', n_milestone_overdue: 'تأخر معلم',
+  work_calendar: 'تقويم العمل', weekend: 'أيام العطلة الأسبوعية', holidays: 'العطلات الرسمية', add_holiday: 'إضافة عطلة', no_holidays: 'لا توجد عطلات رسمية بعد', from: 'من', to: 'إلى',
+  calendar_note: 'تُحسب المدد والتأخير على أيام العمل فقط، لكل المشاريع. أضف عطلات كل سنة بتواريخها، ومنها عطلات التقويم الهجري.', remove_holiday_ask: 'إزالة عطلة «{name}» ({day})؟',
+  field_unassigned_tasks: 'مهام أصبحت بلا مسؤول', field_day: 'اليوم', field_weekend: 'أيام العطلة', ent_milestone: 'معلم', ent_calendar: 'تقويم العمل', ent_holiday: 'عطلة',
+  err_milestone_not_found: 'المعلم غير موجود', err_assignee_not_member: 'المسؤول يجب أن يكون مديرًا أو عضوًا نشطًا في المشروع', err_actual_in_future: 'التاريخ الفعلي لا يكون في المستقبل', err_done_before_start: 'الإنجاز الفعلي يحتاج بدءًا فعليًا لا يأتي بعده', err_done_requires_100: 'تاريخ الإنجاز الفعلي يلازم إنجاز 100%', err_not_assigned: 'تستطيع تحديث المهام المسندة إليك فقط', err_invalid_holiday_range: 'مدة العطلة من يوم إلى 31 يومًا، والنهاية لا تسبق البداية', err_holiday_exists: 'يوجد يوم عطلة مسجّل ضمن هذه الفترة',
 };
 
 const en = {
@@ -99,8 +115,8 @@ const en = {
   no_tasks: 'No matching tasks', add_note: 'Add note', write_note: 'Write a note…', no_notes: 'No notes yet', notes_kept: 'Notes are kept with their author and time and cannot be changed.',
   page_of: '{from}–{to} of {total}', next: 'Next', previous: 'Previous',
   role: 'Role', role_admin: 'System administrator', role_manager: 'Project manager', role_member: 'Member', role_observer: 'Observer', role_client: 'Client',
-  role_hint_manager: 'Manages structure and members, approves tasks', role_hint_member: 'Updates progress and adds notes', role_hint_observer: 'Read only', role_hint_client: 'Sees overall progress only',
-  add_member: 'Add member', find_user: 'Search by name or username (2 letters or more)', no_matches: 'No results', remove_member_ask: 'Remove {name} from the project?', remove_member_note: 'They lose access at once. Their notes and history stay.',
+  role_hint_manager: 'Manages structure and members, approves tasks', role_hint_member: 'Updates the tasks assigned to them and adds notes', role_hint_observer: 'Read only', role_hint_client: 'Sees overall progress only',
+  add_member: 'Add member', find_user: 'Search by name or username (2 letters or more)', no_matches: 'No results', remove_member_ask: 'Remove {name} from the project?', remove_member_note: 'They lose access at once. Their notes and history stay. Their tasks become unassigned.',
   managers_by_admin: 'Only system administrators appoint or remove project managers.', name: 'Name', disabled: 'Disabled',
   new_user: 'New user', username: 'Username', full_name: 'Full name', email: 'Email', system_admin: 'System administrator', active: 'Active', language: 'Language', last_login: 'Last sign-in', never: 'Never signed in', two_factor: 'Two-step verification', paused: 'Paused',
   temp_password: 'Temporary password', temp_password_text: 'Give it to {name} in a safe way. It is not shown again and must be changed at the first sign-in.',
@@ -121,6 +137,21 @@ const en = {
   err_project_archived: 'The project is archived and read-only', err_parent_archived: 'The item above it is archived. Restore that first.', err_item_archived: 'The item is archived. Restore it first.', err_already_archived: 'The item is already archived', err_not_archived: 'The item is not archived',
   err_changed_meanwhile: 'Someone else changed this task first. The latest version is shown; check it and edit again.', err_passed_requires_100: '“Passed” needs 100% progress', err_due_before_start: 'The due date is before the start date', err_invalid_code_format: 'Project code: at least 2 characters of A-Z, 0-9, - and _',
   err_code_taken: 'This project code is in use', err_username_taken: 'This username is in use', err_email_taken: 'Another account uses this email', err_already_member: 'Already a member of this project', err_invalid_username: 'Username: at least 2 characters of a-z, 0-9, . - and _', err_invalid_email: 'Invalid email address', err_last_admin: 'This is the last active system administrator. Appoint another one first.', err_use_profile: 'Use “My account” for your own account',
+  schedule: 'Schedule', assignee: 'Assignee', assignee_id: 'Assignee', unassigned: 'Unassigned', mine: 'My tasks', planned_start: 'Planned start', planned_due: 'Due', actual_start: 'Actual start', actual_done: 'Actual finish',
+  schedule_state: 'Schedule state', s_overdue: 'Overdue', s_at_risk: 'At risk', s_on_track: 'On track', s_no_date: 'No date', s_done: 'Done', s_due_soon: 'Due soon', s_upcoming: 'Upcoming', m_done: 'Reached', m_overdue: 'Overdue', m_days_late: 'Working days late: {n}',
+  days_late: 'Working days late: {n}', days_left: 'Working days left: {n}', overdue_n: 'Overdue: {n}',
+  selected_n: 'Selected: {n}', select_task: 'Select: {name}', select_all: 'Select all tasks on this page', plan_selected: 'Assign and schedule', plan_hint: 'Only what you fill in changes; the rest stays.', keep: 'No change', plan_done: 'Tasks changed: {n}',
+  curve_title: 'Planned and actual progress', planned: 'Planned', actual: 'Actual', forecast: 'Forecast', today: 'Today', date: 'Date', show_table: 'Show the numbers in a table', no_plan: 'Add a due date to the project or its tasks to see the curve.',
+  planned_now: 'Planned so far', gap: 'Difference from plan', points: 'points', forecast_date: 'Expected finish', no_forecast: 'Not available yet: it needs progress over 5 working days', forecast_late: 'Working days after the due date: {n}', forecast_ok: 'Within the due date', pace: 'Pace', pace_value: '{n}% per working day',
+  undated_note: 'Tasks without a date of their own: {n}. The plan uses the project dates for them, if there are any.', attention: 'Needs attention', no_attention: 'No task is overdue or at risk',
+  milestones: 'Milestones', milestone: 'Milestone', add_milestone: 'Add milestone', no_milestones: 'No milestones yet', done_date: 'Reached on', mark_done: 'Reached today',
+  my_tasks: 'My tasks', no_my_tasks: 'No open tasks are assigned to you',
+  notifications: 'Notifications', unread_n: 'Unread: {n}', no_notifications: 'No notifications', mark_read: 'Mark all as read', new: 'New',
+  n_assigned: 'A task was assigned to you', n_due_soon: 'A task is due soon', n_overdue: 'A task is overdue', n_milestone_due_soon: 'A milestone is due soon', n_milestone_overdue: 'A milestone is overdue',
+  work_calendar: 'Working calendar', weekend: 'Weekly days off', holidays: 'Public holidays', add_holiday: 'Add holiday', no_holidays: 'No public holidays yet', from: 'From', to: 'To',
+  calendar_note: 'Durations and delays count working days only, in all projects. Add the holidays of each year with their dates, including those of the Hijri calendar.', remove_holiday_ask: 'Remove the holiday “{name}” ({day})?',
+  field_unassigned_tasks: 'Tasks left without an assignee', field_day: 'Day', field_weekend: 'Days off', ent_milestone: 'milestone', ent_calendar: 'working calendar', ent_holiday: 'holiday',
+  err_milestone_not_found: 'Milestone not found', err_assignee_not_member: 'The assignee must be an active manager or member of the project', err_actual_in_future: 'An actual date cannot be in the future', err_done_before_start: 'An actual finish needs an actual start that is not after it', err_done_requires_100: 'An actual finish date goes with 100% progress', err_not_assigned: 'You can update only the tasks assigned to you', err_invalid_holiday_range: 'A holiday lasts 1 to 31 days, and cannot end before it starts', err_holiday_exists: 'A holiday is already recorded in this period',
 };
 
 export const messages = { ar, en };

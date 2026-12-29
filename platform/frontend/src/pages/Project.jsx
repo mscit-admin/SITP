@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { AuditList } from './Audit.jsx';
 import Members from './Members.jsx';
+import Schedule from './Schedule.jsx';
 import Structure from './Structure.jsx';
 import Tasks from './Tasks.jsx';
 
@@ -20,7 +21,7 @@ export default function Project() {
       const p = d.project, can = x => d.permissions.includes(x);
       const ctx = { ...d, id, url: `/projects/${p.id}`, reload: state.reload, can, editable: p.status !== 'archived',
         level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
-      const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['members', 'members']] : []),
+      const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['schedule', 'schedule'], ['members', 'members']] : []),
         ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
       return (
         <>
@@ -31,6 +32,7 @@ export default function Project() {
             <Route index element={<Overview p={ctx} />} />
             {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}
             {can('task.view') && <Route path="tasks" element={<Tasks p={ctx} />} />}
+            {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
             {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
             {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}
             {can('project.manage') && <Route path="settings" element={<Settings key={p.status} p={ctx} />} />}

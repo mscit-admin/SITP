@@ -26,6 +26,7 @@ export const config = {
     bcryptRounds: int('BCRYPT_ROUNDS', 12),
     trustProxy: env.TRUST_PROXY || 'loopback',
   },
+  timeZone: env.TIME_ZONE || 'Africa/Tripoli',
   logLevel: env.LOG_LEVEL || 'info',
   staticDir: env.STATIC_DIR || '',
 };
@@ -37,6 +38,7 @@ export function assertConfig(c = config) {
     throw new Error('APP_SECRET is missing or weak. Generate one with: openssl rand -base64 48');
   }
   if (!['optional', 'admins', 'required'].includes(c.mfa.mode)) throw new Error('MFA_MODE must be optional, admins or required');
+  try { new Intl.DateTimeFormat('en', { timeZone: c.timeZone }); } catch { throw new Error(`TIME_ZONE is not a known time zone: ${c.timeZone}`); }
   if (c.env === 'production') {
     if (!c.session.secure) throw new Error('COOKIE_SECURE=false is not allowed with NODE_ENV=production');
     if (c.security.bcryptRounds < 10) throw new Error('BCRYPT_ROUNDS must be at least 10 in production');

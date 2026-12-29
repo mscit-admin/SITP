@@ -8,6 +8,8 @@ import { requireAuth, sessionMiddleware } from './middleware/auth.js';
 import { accessLog, apiLimiter, csrfGuard, errorHandler, jsonBody } from './middleware/common.js';
 import { auditRoutes, users } from './routes/admin.js';
 import auth from './routes/auth.js';
+import calendar from './routes/calendar.js';
+import me from './routes/me.js';
 import projects from './routes/projects.js';
 import { notFound } from './utils/http.js';
 
@@ -32,6 +34,8 @@ export function createApp() {
   api.use('/auth', auth);
   api.use(requireAuth);                                 // everything below needs a complete sign-in
   api.use('/projects', projects);
+  api.use('/me', me);
+  api.use('/calendar', calendar);
   api.use('/users', users);
   api.use('/audit', auditRoutes);
   api.use(() => { throw notFound(); });

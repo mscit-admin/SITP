@@ -20,7 +20,8 @@ async function project(code) {
   const comp = (await c.post(url + '/components', { name_ar: 'ك', name_en: 'C ' + code, group_id: group.id })).data;
   const task = (await c.post(url + '/tasks', { title_ar: 'سر-' + code, title_en: 'secret-' + code, component_id: comp.id })).data;
   await c.post(`${url}/tasks/${task.id}/notes`, { text: 'note-' + code });
-  return { id: p.id, url, mgr, group, comp, task };
+  const milestone = (await c.post(url + '/milestones', { name_ar: 'معلم-' + code, name_en: 'milestone-' + code, due_date: '2020-01-01' })).data;
+  return { id: p.id, url, mgr, group, comp, task, milestone };
 }
 
 before(async () => {
@@ -37,9 +38,10 @@ test('a project of others answers exactly like one that does not exist, on every
   const routes = [['GET', ''], ['PATCH', '', { name_en: 'x' }], ['GET', '/audit'], ['GET', '/members'], ['GET', '/members/candidates?q=a1'],
     ['POST', '/members', { user_id: B.mgr, role: 'member' }], ['PATCH', `/members/${A.mgr}`, { role: 'member' }], ['DELETE', `/members/${A.mgr}`],
     ['GET', '/tasks'], ['PATCH', `/tasks/${A.task.id}`, { percent: 5, version: 1 }], ['GET', `/tasks/${A.task.id}/notes`], ['POST', `/tasks/${A.task.id}/notes`, { text: 'x' }],
-    ...[['groups', A.group], ['components', A.comp], ['tasks', A.task]].flatMap(([k, x]) => [['POST', '/' + k, {}],
+    ...[['groups', A.group], ['components', A.comp], ['tasks', A.task], ['milestones', A.milestone]].flatMap(([k, x]) => [['POST', '/' + k, {}],
       ['POST', `/${k}/${x.id}/archive`, {}], ['POST', `/${k}/${x.id}/restore`, {}]]),
-    ['PATCH', `/groups/${A.group.id}`, { weight: 2 }], ['PATCH', `/components/${A.comp.id}`, { weight: 2 }]];
+    ['PATCH', `/groups/${A.group.id}`, { weight: 2 }], ['PATCH', `/components/${A.comp.id}`, { weight: 2 }],
+    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }]];
   for (const [m, path, body] of routes) {
     const theirs = await c.call(m, A.url + path, body), none = await c.call(m, '/projects/999999' + path, body);
     assert.equal(theirs.status, 404, `${m} ${path}`);
@@ -58,8 +60,13 @@ test('ids of another project do not exist inside one\'s own project', async () =
     ['POST', '/components', { name_ar: 'x', name_en: 'x', group_id: A.group.id }], ['POST', '/tasks', { title_ar: 'x', title_en: 'x', component_id: A.comp.id }],
     ['PATCH', `/components/${B.comp.id}`, { group_id: A.group.id }], ['PATCH', `/tasks/${B.task.id}`, { component_id: A.comp.id, version: 1 }],
     ['PATCH', `/members/${A.mgr}`, { role: 'member' }], ['DELETE', `/members/${A.mgr}`],
+    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['POST', `/milestones/${A.milestone.id}/archive`, {}],
+    ['POST', '/tasks/plan', { task_ids: [B.task.id, A.task.id], planned_due: '2030-01-01' }],
   ]) assert.equal((await c.call(m, B.url + path, body)).status, 404, `${m} ${path}`);
   assert.equal((await c.get(`${B.url}/tasks?component_id=${A.comp.id}`)).data.total, 0);
+  // someone from outside cannot be assigned
+  assert.equal((await c.patch(`${B.url}/tasks/${B.task.id}`, { assignee_id: A.mgr, version: 1 })).data.error, 'assignee_not_member');
+  assert.equal((await c.get(`${B.url}/tasks`)).data.tasks[0].planned_due, null);
   // and nothing of A changed
   const a = (await people['a1-mgr'].get(A.url + '/tasks')).data.tasks;
   assert.deepEqual([a.length, a[0].percent, a[0].version, a[0].notes], [1, 0, 1, 1]);
@@ -67,6 +74,7 @@ test('ids of another project do not exist inside one\'s own project', async () =
 
 test('the database itself refuses a child under another project\'s parent', async () => {
   await assert.rejects(t.pool.query(`INSERT INTO tasks(project_id, component_id, title_ar, title_en) VALUES ($1,$2,'x','x')`, [B.id, A.comp.id]), /foreign key/);
+  await assert.rejects(t.pool.query('UPDATE tasks SET assignee_id=$1 WHERE id=$2', [A.mgr, B.task.id]), /foreign key/);
   await assert.rejects(t.pool.query('UPDATE components SET group_id=$1 WHERE id=$2', [A.group.id, B.comp.id]), /foreign key/);
   await assert.rejects(t.pool.query(`INSERT INTO task_notes(project_id, task_id, text, by_id, by_name) VALUES ($1,$2,'x',$3,'x')`, [B.id, A.task.id, A.mgr]), /foreign key/);
 });
@@ -77,7 +85,7 @@ test('lists, search and audit show only one\'s own project', async () => {
     const list = (await c.get('/projects')).data.projects;
     assert.deepEqual(list.map(p => p.code), [code], who);
     const own = code === 'A1' ? A : B;
-    for (const path of ['', '/tasks', '/tasks?q=secret', '/audit', '/members']) {
+    for (const path of ['', '/tasks', '/tasks?q=secret', '/schedule', '/audit', '/members']) {
       const r = await c.get(own.url + path);
       assert.ok(!JSON.stringify(r.data).toLowerCase().includes(`secret-${other}`) && !JSON.stringify(r.data).includes(`${other}-`), `${who} ${path}`);
     }
@@ -90,8 +98,12 @@ test('roles: member updates progress only, observer reads, client sees overall p
   const status = async (who, m, path, body) => (await people['a1-' + who].call(m, path, body)).status;
   const v = async () => (await people['a1-mgr'].get(url + '/tasks')).data.tasks[0].version;
 
+  assert.equal(await status('member', 'PATCH', task, { percent: 60, version: await v() }), 403);       // not theirs yet
+  assert.equal(await status('mgr', 'PATCH', task, { assignee_id: (await people['a1-member'].get('/auth/me')).data.user.id, version: await v() }), 200);
   assert.equal(await status('member', 'PATCH', task, { percent: 60, review_status: 'in_review', version: await v() }), 200);
   assert.equal(await status('member', 'PATCH', task, { title_en: 'x', version: await v() }), 403);
+  assert.equal(await status('member', 'PATCH', task, { planned_due: '2030-01-01', version: await v() }), 403);
+  assert.equal(await status('member', 'PATCH', task, { actual_start: '2020-01-01', version: await v() }), 403);
   assert.equal(await status('member', 'PATCH', task, { review_status: 'approved', version: await v() }), 403);
   assert.equal(await status('mgr', 'PATCH', task, { review_status: 'approved', version: await v() }), 200);
   assert.equal(await status('member', 'POST', task + '/notes', { text: 'ok' }), 201);
@@ -100,11 +112,14 @@ test('roles: member updates progress only, observer reads, client sees overall p
     assert.equal(await status(who, 'POST', url + '/members', { user_id: B.mgr, role: 'member' }), 403);
     assert.equal(await status(who, 'PATCH', url, { name_en: 'x' }), 403);
     assert.equal(await status(who, 'GET', url + '/audit'), 403);
+    assert.equal(await status(who, 'POST', url + '/milestones', { name_ar: 'x', name_en: 'x', due_date: '2030-01-01' }), 403);
+    assert.equal(await status(who, 'POST', url + '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }), 403);
+    assert.equal((await people['a1-' + who].put('/calendar/weekend', { weekend: [] })).status, 403);
   }
   assert.equal(await status('observer', 'GET', url + '/tasks'), 200);
   assert.equal(await status('observer', 'PATCH', task, { percent: 1, version: await v() }), 403);
   assert.equal(await status('observer', 'POST', task + '/notes', { text: 'x' }), 403);
-  for (const p of ['/tasks', '/members', `/tasks/${A.task.id}/notes`]) assert.equal(await status('client', 'GET', url + p), 403);
+  for (const p of ['/tasks', '/members', '/schedule', `/tasks/${A.task.id}/notes`]) assert.equal(await status('client', 'GET', url + p), 403);
 
   const seen = (await people['a1-client'].get(url)).data;
   assert.equal(seen.pct, 60);

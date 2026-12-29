@@ -4,13 +4,14 @@ import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
 
 export function AuditList({ url, showProject = false }) {
-  const { t, nm, time, field, lang } = useI18n(), { attempt } = useToast();
+  const { t, nm, time, field, lang, weekday } = useI18n(), { attempt } = useToast();
   const first = useLoad(() => api.get(url), [url]);
   const [extra, setExtra] = useState({ rows: [], more: null });
   const value = (names, k, v) => {
     if (v === null || v === undefined || v === '') return '—';
     if (typeof v === 'boolean') return t(v ? 'yes' : 'no');
     if (names[k]?.[v]) return nm(names[k][v]);
+    if (k === 'weekend') return v.map(weekday).join(lang === 'ar' ? '، ' : ', ') || '—';
     if (k === 'status') return t('status_' + v);
     if (k === 'role') return t('role_' + v);
     if (k === 'test_status') return t('test_' + v);

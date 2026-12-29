@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Bar, Dialog, Form, Input, Loaded, Pct, ProjectStatus, useLoad } from '../components/ui.jsx';
+import { Bar, Dialog, Form, Input, Loaded, Pct, ProjectStatus, Tag, useLoad } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
@@ -20,6 +20,7 @@ export default function Projects() {
             <strong>{nm(p)}</strong>
             <span className="row between"><span className="muted">{p.tasks === undefined ? t('progress') : t('done_of', { done: p.done, total: p.tasks })}</span><Pct value={p.pct} /></span>
             <Bar value={p.pct} label={t('progress')} />
+            {p.overdue > 0 && <span><Tag kind="bad">{t('overdue_n', { n: p.overdue })}</Tag></span>}
             <span className="muted small">{t('role_' + p.role)}{p.due_date && <> · {t('due_date')}: {day(p.due_date)}</>}</span>
           </Link></li>
         ))}</ul>

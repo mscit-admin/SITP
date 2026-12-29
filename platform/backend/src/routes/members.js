@@ -5,6 +5,7 @@ import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { ROLES } from '../services/access.js';
 import { audit } from '../services/logs.js';
+import { unassign } from '../services/structure.js';
 import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
 
 const r = Router();
@@ -53,8 +54,9 @@ r.patch('/:userId', need('members.manage'), async (req, res) => {
     const m = await lockMember(db, req, userId);
     mayHandle(req, m.role, b.role);
     if (m.role === b.role) return;
+    const n = ['manager', 'member'].includes(b.role) ? 0 : await unassign(db, req.scope.projectId, userId);
     await db.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId, b.role]);
-    await audit(db, req, { projectId: req.scope.projectId, action: 'update', entity: 'member', entityId: userId, label: m.username, before: { role: m.role }, after: b });
+    await audit(db, req, { projectId: req.scope.projectId, action: 'update', entity: 'member', entityId: userId, label: m.username, before: { role: m.role }, after: { ...b, ...(n ? { unassigned_tasks: n } : {}) } });
   });
   res.json({ ok: true });
 });
@@ -63,8 +65,9 @@ r.delete('/:userId', need('members.manage'), async (req, res) => {
   await projectTx(req, async db => {
     const m = await lockMember(db, req, userId);
     mayHandle(req, m.role);
+    const n = await unassign(db, req.scope.projectId, userId);
     await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId]);
-    await audit(db, req, { projectId: req.scope.projectId, action: 'remove', entity: 'member', entityId: userId, label: m.username, before: { role: m.role } });
+    await audit(db, req, { projectId: req.scope.projectId, action: 'remove', entity: 'member', entityId: userId, label: m.username, before: { role: m.role, ...(n ? { unassigned_tasks: n } : {}) } });
   });
   res.json({ ok: true });
 });

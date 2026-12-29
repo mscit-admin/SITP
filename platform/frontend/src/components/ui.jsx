@@ -114,6 +114,13 @@ export const Bar = ({ value, label }) => (
 );
 export const Tag = ({ kind = '', children }) => <span className={'tag ' + kind}>{children}</span>;
 export const ProjectStatus = ({ status }) => { const { t } = useI18n(); return <Tag kind={'st-' + status}>{t('status_' + status)}</Tag>; };
+// State of a task or milestone against its date: { state, late, remaining }
+const S_KIND = { overdue: 'bad', at_risk: 'warn', due_soon: 'warn', on_track: 'good', done: 'good' };
+export function Schedule({ s, milestone = false }) {
+  const { t } = useI18n();
+  return <><Tag kind={S_KIND[s.state]}>{t((milestone && ['done', 'overdue'].includes(s.state) ? 'm_' : 's_') + s.state)}</Tag>
+    {s.late > 0 && s.state !== 'done' ? <div className="muted small">{t(milestone ? 'm_days_late' : 'days_late', { n: s.late })}</div> : s.remaining !== null && s.state !== 'done' && <div className="muted small">{t('days_left', { n: s.remaining })}</div>}</>;
+}
 export function Copyable({ text }) {
   const { t } = useI18n(), { show } = useToast();
   return <div className="copyable"><code dir="ltr">{text}</code><button type="button" className="btn small" onClick={() => navigator.clipboard?.writeText(text).then(() => show(t('copied')))}>{t('copy')}</button></div>;

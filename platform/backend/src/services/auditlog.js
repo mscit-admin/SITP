@@ -9,12 +9,13 @@ export async function auditPage(q, projectId = null) {
     WHERE ($1::int IS NULL OR a.project_id = $1) AND ($2::bigint IS NULL OR a.seq < $2) ORDER BY a.seq DESC LIMIT 51`,
   [projectId, before])).rows;
   const page = rows.slice(0, 50);
-  return { rows: page, more: rows.length > 50, names: { group_id: await names('groups', 'group_id', page), component_id: await names('components', 'component_id', page) } };
+  return { rows: page, more: rows.length > 50, names: { group_id: await names('groups', 'group_id', page), component_id: await names('components', 'component_id', page),
+    assignee_id: await names('users', 'assignee_id', page, 'full_name AS name_ar, full_name AS name_en') } };
 }
 
 // Names for the parent ids found in the rows, so the screen shows "Component: Sign-in" instead of a number.
-async function names(table, field, rows) {
+async function names(table, field, rows, cols = 'name_ar, name_en') {
   const ids = [...new Set(rows.flatMap(r => [r.old_value?.[field], r.new_value?.[field]]).filter(Number.isInteger))];
   if (!ids.length) return {};
-  return Object.fromEntries((await query(`SELECT id, name_ar, name_en FROM ${table} WHERE id = ANY($1)`, [ids])).rows.map(r => [r.id, r]));
+  return Object.fromEntries((await query(`SELECT id, ${cols} FROM ${table} WHERE id = ANY($1)`, [ids])).rows.map(r => [r.id, r]));
 }

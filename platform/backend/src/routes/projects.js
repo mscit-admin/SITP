@@ -4,7 +4,7 @@ import { requireAdmin } from '../middleware/auth.js';
 import { need, projectScope } from '../middleware/scope.js';
 import { auditPage } from '../services/auditlog.js';
 import { audit, diff } from '../services/logs.js';
-import { statusCounts, trees } from '../services/structure.js';
+import { overdueCounts, statusCounts, trees } from '../services/structure.js';
 import { bad, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
 import members from './members.js';
 import structure from './structure.js';
@@ -33,9 +33,9 @@ r.get('/', async (req, res) => {
     LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
     WHERE $2 OR m.user_id IS NOT NULL ORDER BY (p.status = 'archived'), p.created_at DESC, p.id DESC`,
   [req.user.id, req.user.is_system_admin])).rows;
-  const t = await trees({ query }, rows.map(p => p.id));
+  const ids = rows.map(p => p.id), t = await trees({ query }, ids), late = await overdueCounts({ query }, ids);
   res.json({ projects: rows.map(p => ({ ...p, role: req.user.is_system_admin ? 'admin' : p.role, pct: t.get(p.id).pct,
-    ...(p.role === 'client' && !req.user.is_system_admin ? {} : { tasks: t.get(p.id).tasks, done: t.get(p.id).done }) })) });
+    ...(p.role === 'client' && !req.user.is_system_admin ? {} : { tasks: t.get(p.id).tasks, done: t.get(p.id).done, overdue: late.get(p.id) ?? 0 }) })) });
 });
 
 r.post('/', requireAdmin, async (req, res) => {

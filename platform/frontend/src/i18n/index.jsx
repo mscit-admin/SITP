@@ -25,8 +25,11 @@ export function I18nProvider({ children }) {
         const d = { ...e?.data };
         if (d.field) d.field = field(d.field);
         if (d.reasons) d.reasons = d.reasons.map(r => t('pw_' + r)).join(lang === 'ar' ? '، ' : ', ');
+        if (e?.code === 'forbidden' && d.reason && dict['err_' + d.reason]) return t('err_' + d.reason);
         return dict['err_' + e?.code] ? t('err_' + e.code, d) : t('err_generic', { code: e?.code ?? e?.message });
       },
+      weekday: n => new Date(2023, 0, 1 + n).toLocaleDateString(locale, { weekday: 'long' }),       // 0 = Sunday
+      shortDay: (d, year) => new Date(d + 'T00:00:00').toLocaleDateString(locale, year ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' }),
       day: d => (d ? new Date(d.length === 10 ? d + 'T00:00:00' : d).toLocaleDateString(locale, { dateStyle: 'medium' }) : '—'),
       time: d => (d ? new Date(d).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' }) : '—'),
     };

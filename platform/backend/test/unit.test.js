@@ -65,7 +65,7 @@ test('every query on project data names project_id', () => {
     const src = fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
       .replace(/\$\{(?:[^{}`]|`[^`]*`|\{[^}]*\})*\}/g, m => (/^\$\{(table\}|LEVELS)/.test(m) ? 'tasks' : '?'));
     const statements = [...src.matchAll(/`([^`]*)`|'((?:SELECT|INSERT|UPDATE|DELETE)[^']*)'/g)].map(m => m[1] ?? m[2])
-      .filter(s => /\b(FROM|JOIN|INTO|UPDATE)\s+(groups|components|tasks|task_notes|project_members)\b/.test(s));
+      .filter(s => /\b(FROM|JOIN|INTO|UPDATE)\s+(groups|components|tasks|task_notes|project_members|milestones|project_snapshots)\b/.test(s));
     assert.ok(statements.length > 1, f);
     for (const s of statements) assert.match(s, /project_id/, `${f}: ${s}`);
   }

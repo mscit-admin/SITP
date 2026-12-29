@@ -16,7 +16,7 @@ export function idParam(v) {
   return n;
 }
 const isDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
-  !Number.isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().startsWith(v);
+  v >= '2000' && v < '2100' && !Number.isNaN(Date.parse(v + 'T00:00:00Z')) && new Date(v + 'T00:00:00Z').toISOString().startsWith(v);
 
 // ---- field validators: (value, field name) → clean value, or a 400 naming the field ----
 const invalid = field => bad('invalid_field', { field });
@@ -32,6 +32,7 @@ export const number = (lo, hi) => (v, f) => { if (typeof v !== 'number' || !(v >
 export const integer = (lo, hi) => (v, f) => { if (!Number.isInteger(v) || v < lo || v > hi) throw invalid(f); return v; };
 export const bool = (v, f) => { if (typeof v !== 'boolean') throw invalid(f); return v; };
 export const id = (v, f) => { if (!isId(v)) throw invalid(f); return v; };
+export const requiredDate = (v, f) => { if (!isDate(v)) throw invalid(f); return v; };
 export const date = (v, f) => { if (v === null || v === '') return null; if (!isDate(v)) throw invalid(f); return v; };
 
 // Reads a request body against { field: validator }. Unknown fields are refused, never ignored.

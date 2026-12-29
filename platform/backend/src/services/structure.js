@@ -1,8 +1,10 @@
-// Groups, components, tasks and notes of ONE project. Every statement is bound to projectId (from req.scope), so an
+// Groups, components, tasks, notes and milestones of ONE project. Every statement is bound to projectId (from req.scope), so an
 // id of another project behaves like an id that does not exist. test/isolation.test.js checks both.
 import { conflict, notFound } from '../utils/http.js';
+import { loadCalendar, today } from './calendar.js';
 import { diff } from './logs.js';
 import { rollUp } from './progress.js';
+import { milestoneSchedule, projectSchedule, taskSchedule } from './schedule.js';
 
 const one = async (db, sql, p) => (await db.query(sql, p)).rows[0];
 
@@ -28,11 +30,17 @@ export const statusCounts = async (db, projectId) => (await db.query(`SELECT t.t
   WHERE t.project_id = $1 AND t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL
   GROUP BY 1`, [projectId])).rows.reduce((a, x) => ({ ...a, [x.test_status]: x.n }), {});
 
-// ---- the three levels share one implementation ----
+// Tasks that count: not archived, nor anything above them. Ends in a WHERE clause; add conditions with AND.
+export const LIVE_TASKS = `FROM tasks t JOIN components c ON c.project_id = t.project_id AND c.id = t.component_id
+  JOIN groups g ON g.project_id = c.project_id AND g.id = c.group_id JOIN projects p ON p.id = t.project_id
+  WHERE t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL`;
+
+// ---- the levels share one implementation ----
 const LEVELS = {
   group: { table: 'groups', label: 'name_ar' },
   component: { table: 'components', label: 'name_ar', parent: 'group', key: 'group_id' },
   task: { table: 'tasks', label: 'title_ar', parent: 'component', key: 'component_id' },
+  milestone: { table: 'milestones', label: 'name_ar' },
 };
 
 const load = async (db, projectId, level, id) => {
@@ -50,23 +58,32 @@ async function assertParent(db, projectId, level, id) {
   }
 }
 
+// Work goes to active managers and members of the project.
+async function assertAssignee(db, projectId, userId) {
+  if (!(await one(db, `SELECT 1 FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1 AND m.user_id = $2
+    AND m.role IN ('manager', 'member') AND u.is_active FOR SHARE OF m`, [projectId, userId]))) throw conflict('assignee_not_member');
+}
+
 // Column names come from the route's field list (utils/http.js parse), never from the request.
 export async function create(db, projectId, level, fields) {
   const { table, key } = LEVELS[level];
   if (key) await assertParent(db, projectId, level, fields[key]);
+  if (fields.assignee_id) await assertAssignee(db, projectId, fields.assignee_id);
   const cols = Object.keys(fields);
   return one(db, `INSERT INTO ${table}(project_id, ${cols.join(', ')}) VALUES ($1, ${cols.map((_, i) => '$' + (i + 2)).join(', ')}) RETURNING *`,
     [projectId, ...Object.values(fields)]);
 }
 
 // → { row, change: { before, after } | null }. version: refuse the edit when the task moved on since it was read.
-export async function update(db, projectId, level, id, fields, { version, check } = {}) {
+// prepare(old, fields) → the fields to store: checks the combination and adds what follows from it.
+export async function update(db, projectId, level, id, fields, { version, prepare } = {}) {
   const { table, key } = LEVELS[level];
   const old = await load(db, projectId, level, id);
   if (old.archived_at) throw conflict('item_archived');
   if (version !== undefined && version !== old.version) throw conflict('changed_meanwhile');
   if (key) await assertParent(db, projectId, level, fields[key] ?? old[key]);
-  check?.({ ...old, ...fields });
+  if (prepare) fields = prepare(old, fields);
+  if (fields.assignee_id && fields.assignee_id !== old.assignee_id) await assertAssignee(db, projectId, fields.assignee_id);
   const change = diff(old, fields);
   if (!change) return { row: old, change };
   const cols = Object.keys(change.after);
@@ -92,23 +109,60 @@ const TASK_FROM = `FROM tasks t
   JOIN components c ON c.project_id = t.project_id AND c.id = t.component_id
   JOIN groups g ON g.project_id = c.project_id AND g.id = c.group_id`;
 
-export async function listTasks(db, projectId, { componentId, groupId, search, testStatus, reviewStatus, archived, limit, offset }) {
+export async function listTasks(db, projectId, { componentId, groupId, search, testStatus, reviewStatus, assigneeId, schedule, archived, limit, offset }) {
+  const cal = await loadCalendar(db), day = today();
   const where = ['t.project_id = $1'], p = [projectId];
   const add = (sql, v) => { p.push(v); where.push(sql.replaceAll('?', '$' + p.length)); };
   if (componentId) add('t.component_id = ?', componentId);
   if (groupId) add('c.group_id = ?', groupId);
   if (testStatus) add('t.test_status = ?', testStatus);
   if (reviewStatus) add('t.review_status = ?', reviewStatus);
+  if (assigneeId) add('t.assignee_id = ?', assigneeId);
+  if (assigneeId === 0) where.push('t.assignee_id IS NULL');
+  // the state is computed in one place (services/schedule.js), so it is a filter on ids here
+  if (schedule) add('t.id = ANY(?)', (await openTasks(db, projectId)).filter(t => taskSchedule(t, cal, day).state === schedule).map(t => t.id));
   if (search) add('(t.title_ar ILIKE ? OR t.title_en ILIKE ?)', '%' + search.replace(/[\\%_]/g, '\\$&') + '%');
   if (!archived) where.push('t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL');
   const cond = where.join(' AND ');
   const total = (await one(db, `SELECT count(*)::int AS n ${TASK_FROM} WHERE ${cond}`, p)).n;
   const rows = (await db.query(`SELECT t.*, c.name_ar AS component_ar, c.name_en AS component_en,
+      (SELECT full_name FROM users u WHERE u.id = t.assignee_id) AS assignee_name,
       (SELECT count(*)::int FROM task_notes n WHERE n.project_id = t.project_id AND n.task_id = t.id) AS notes
     ${TASK_FROM} WHERE ${cond} ORDER BY g.sort, g.id, c.sort, c.id, t.sort, t.id
     LIMIT $${p.length + 1} OFFSET $${p.length + 2}`, [...p, limit, offset])).rows;
-  return { total, tasks: rows };
+  return { total, tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) };
 }
+const openTasks = async (db, projectId) => (await db.query(`SELECT t.id, t.component_id, t.weight, t.percent, t.planned_start, t.planned_due,
+    t.actual_start, t.actual_done, t.assignee_id, t.title_ar, t.title_en ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows;
+
+// ---- time ----
+export async function scheduleOf(db, project) {
+  const id = project.id, cal = await loadCalendar(db), day = today();
+  const tree = (await trees(db, [id])).get(id), tasks = await openTasks(db, id);
+  const snapshots = (await db.query('SELECT day, pct FROM project_snapshots WHERE project_id = $1 ORDER BY day', [id])).rows;
+  const milestones = (await db.query('SELECT id, name_ar, name_en, due_date, done_date FROM milestones WHERE project_id = $1 AND archived_at IS NULL ORDER BY due_date, id', [id])).rows;
+  const names = new Map((await db.query('SELECT u.id, u.full_name FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1', [id])).rows.map(u => [u.id, u.full_name]));
+  const states = tasks.map(t => ({ t, s: taskSchedule(t, cal, day) }));
+  const counts = {};
+  for (const { s } of states) counts[s.state] = (counts[s.state] ?? 0) + 1;
+  const attention = states.filter(x => ['overdue', 'at_risk'].includes(x.s.state))
+    .sort((a, b) => b.s.late - a.s.late || (a.t.planned_due < b.t.planned_due ? -1 : 1)).slice(0, 8)
+    .map(({ t, s }) => ({ id: t.id, component_id: t.component_id, title_ar: t.title_ar, title_en: t.title_en, percent: t.percent, planned_due: t.planned_due, assignee_name: names.get(t.assignee_id) ?? null, schedule: s }));
+  return { ...projectSchedule({ project, tree, tasks, snapshots, cal, day }), counts, attention,
+    milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })) };
+}
+
+// Overdue tasks per project, for the project list.
+export async function overdueCounts(db, projectIds) {
+  // overdue ⇔ a working day has passed since the due date ⇔ due before the last working day
+  const last = (await loadCalendar(db)).lastWorkingDay(today());
+  return new Map((await db.query(`SELECT t.project_id, count(*)::int AS n ${LIVE_TASKS} AND t.project_id = ANY($1) AND t.percent < 100 AND t.planned_due < $2
+    GROUP BY t.project_id`, [projectIds, last])).rows.map(r => [r.project_id, r.n]));
+}
+
+// Before a person leaves the project or stops working in it. → number of tasks taken from them
+export const unassign = async (db, projectId, userId) => (await db.query(`UPDATE tasks SET assignee_id = NULL, version = version + 1
+  WHERE project_id = $1 AND assignee_id = $2`, [projectId, userId])).rowCount;
 
 export async function listNotes(db, projectId, taskId) {
   if (!(await one(db, 'SELECT 1 FROM tasks WHERE project_id = $1 AND id = $2', [projectId, taskId]))) throw notFound('task_not_found');
