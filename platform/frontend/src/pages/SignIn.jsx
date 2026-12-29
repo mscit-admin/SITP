@@ -3,6 +3,7 @@ import { LangButton } from '../App.jsx';
 import { Form, Input } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import { Logo, useBranding } from '../lib/branding.jsx';
 import { useSession } from '../lib/session.jsx';
 
 const codeProps = { inputMode: 'numeric', autoComplete: 'one-time-code', dir: 'ltr', maxLength: 6, required: true };
@@ -26,12 +27,12 @@ export function Enrol({ setup, onCodes }) {
 }
 
 export default function SignIn() {
-  const { t, errText } = useI18n();
+  const { t, lang, errText } = useI18n(), brand = useBranding(), message = brand['message_' + lang];
   const { stage, expired, refresh, signOut } = useSession();
   return (
     <main className="auth">
       <div className="card">
-        <p className="brand">{t('app')}</p>
+        <div className="auth-head"><Logo src={brand.logo} /><p className="brand">{t('app')}</p>{message && <p className="muted pre">{message}</p>}</div>
         {stage === 'verify' ? <Verify onDone={refresh} /> : stage === 'enroll' ? <FirstEnrolment onDone={refresh} /> : (
           <>{expired && <p className="notice" role="status">{errText({ code: 'not_authenticated' })}</p>}<Credentials onDone={refresh} /></>
         )}
