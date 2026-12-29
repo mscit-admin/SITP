@@ -18,7 +18,7 @@ export const ar = {
   ...prefix('perm_', permsAr), ...cells(['مدير مشروع', 'عضو', 'مراقب', 'عميل'], permsAr),
   ...prefix('permd_', {
     'task.progress': 'نسبة الإنجاز والاختبار والمراجعة للمهام المسندة إليه، وملاحظات على كل المهام', 'task.progress.any': 'أيضًا المهام المسندة إلى غيره', 'task.approve': 'اعتماد مهمة أو طلب تعديلها أو إعادة فتحها',
-    'structure.edit': 'إضافة وتعديل وأرشفة المجموعات والمكوّنات والمهام، والإسناد والتواريخ والاعتماديات', 'members.manage': 'إضافة وإزالة أعضاء أدوارهم لا تزيد صلاحياتها على صلاحياته', 'project.manage': 'الاسم والتواريخ والحالة، ومنها الأرشفة',
+    'structure.edit': 'إضافة وتعديل وأرشفة المجموعات والمكوّنات والمهام، والإسناد والتواريخ والاعتماديات', 'members.manage': 'إضافة وإزالة أعضاء أدوارهم لا تزيد صلاحياتها على صلاحياته', 'project.manage': 'الاسم والتواريخ والحالة، ومنها الأرشفة، وأعمدة اللوحة',
   }),
   permissions_intro: 'تسري هذه الصلاحيات على كل المشاريع، من الطلب التالي مباشرةً.', permissions_admin: 'لمدير النظام كل الصلاحيات في كل المشاريع.', permission: 'الصلاحية',
   perm_always: 'دائمًا', perm_never: 'غير متاح', perm_changed: 'مختلف عن الافتراضي', perm_default_on: 'الافتراضي: ممنوحة', perm_default_off: 'الافتراضي: غير ممنوحة', perm_differs_n: 'مختلف عن الافتراضي: {n}', perm_all_default: 'كل الصلاحيات على وضعها الافتراضي.',
@@ -35,7 +35,7 @@ export const en = {
   ...prefix('perm_', permsEn), ...cells(['Project manager', 'Member', 'Observer', 'Client'], permsEn),
   ...prefix('permd_', {
     'task.progress': 'Progress, test and review status of the tasks assigned to them, and notes on every task', 'task.progress.any': 'Also the tasks assigned to others', 'task.approve': 'Approve a task, ask for changes, or reopen it',
-    'structure.edit': 'Add, edit and archive groups, components and tasks; assignees, dates and dependencies', 'members.manage': 'Add and remove members whose role may do no more than they may', 'project.manage': 'Name, dates and status, archiving included',
+    'structure.edit': 'Add, edit and archive groups, components and tasks; assignees, dates and dependencies', 'members.manage': 'Add and remove members whose role may do no more than they may', 'project.manage': 'Name, dates, status (archiving included) and board columns',
   }),
   permissions_intro: 'These permissions apply to every project, from the next request.', permissions_admin: 'System administrators have every permission in every project.', permission: 'Permission',
   perm_always: 'Always', perm_never: 'Not available', perm_changed: 'Differs from the default', perm_default_on: 'Default: granted', perm_default_off: 'Default: not granted', perm_differs_n: 'Different from the default: {n}', perm_all_default: 'Every permission is at its default.',

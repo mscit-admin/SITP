@@ -40,6 +40,7 @@ export function AuditList({ url, showProject = false, empty }) {
     if (typeof v === 'boolean') return t(v ? 'yes' : 'no');
     if (names[k]?.[v]) return nm(names[k][v]);
     if (k === 'weekend') return v.map(weekday).join(lang === 'ar' ? '، ' : ', ') || '—';
+    if (k === 'columns') return v.map(c => <bdi key={c.name_ar + c.name_en}>{nm(c)}</bdi>).flatMap((x, i) => (i ? [lang === 'ar' ? '، ' : ', ', x] : [x]));
     if (k === 'status') return t('status_' + v);
     if (k === 'role') return t('role_' + v);
     if (k === 'test_status') return t('test_' + v);

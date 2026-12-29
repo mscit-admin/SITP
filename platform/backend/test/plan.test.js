@@ -57,6 +57,68 @@ test('moves: only one\'s own tasks, never over a newer version, no audit row whe
   assert.equal((await mgr.get(url + '/audit')).data.rows[0].seq, n);
 });
 
+test('columns of the project: add, rename, reorder, remove; a card stays where it was put while its stage fits', async () => {
+  const put = async (columns, revision) => mgr.put(url + '/board/columns', { columns, revision: revision ?? (await plan()).columns_revision });
+  const strip = ({ key, ...c }) => (c.id ? c : { stage: c.stage, name_ar: c.name_ar, name_en: c.name_en });
+  const toCol = (c, x, column, extra = {}) => c.post(`${url}/tasks/${x.id}/move`, { column, version: x.version, ...extra });
+  const std = (await plan()).columns;
+  assert.deepEqual(std.map(c => [c.key, c.stage]), [['todo', 'todo'], ['doing', 'doing'], ['review', 'review'], ['done', 'done']]);
+  let x = await mk({ assignee_id: aliId });
+  x = (await move(ali, x, 'doing')).data;
+  assert.equal((await put(std.slice(1).map(strip))).data.error, 'column_stage_missing');
+  assert.equal((await put([...std.map(strip), { stage: 'nope', name_ar: 'x' }])).status, 400);
+  assert.equal((await put([...std.map(strip), { stage: 'doing', name_ar: ' ' }])).status, 400);
+  assert.equal((await ali.put(url + '/board/columns', { columns: null, revision: 'x' })).status, 403);
+  const rev = (await plan()).columns_revision, next = [...std.slice(0, 2).map(strip), { stage: 'doing', name_ar: 'اختبار', name_en: 'Testing' }, ...std.slice(2).map(strip), { stage: 'done', name_ar: 'منشورة' }];
+  assert.equal((await put(next, rev)).status, 200);
+  assert.equal((await put(next, rev)).data.error, 'columns_changed');
+  let cols = (await plan()).columns;
+  const testing = cols[2], doing = cols[1], done = cols[4], live = cols[5];
+  assert.deepEqual([testing.name_en, live.name_en, cols.length], ['Testing', '', 6]);
+  assert.equal((await inPlan(x)).column, doing.id);
+  // the same stage: only the place changes, and moving it there again is no change
+  const y = (await toCol(ali, x, testing.id)).data;
+  assert.deepEqual([y.percent, y.version, (await inPlan(x)).column], [x.percent, x.version + 1, testing.id]);
+  assert.deepEqual([(await mgr.get(url + '/audit')).data.rows[0].old_value, (await mgr.get(url + '/audit')).data.rows[0].new_value], [{ board_column: 'قيد التنفيذ' }, { board_column: 'اختبار' }]);
+  assert.equal((await toCol(ali, y, testing.id)).data.version, y.version);
+  // progress made elsewhere moves the card to its new stage
+  x = (await patch(ali, y, { percent: 100, review_status: 'in_review' })).data;
+  assert.equal((await inPlan(x)).column, cols[3].id);
+  assert.equal((await toCol(ali, x, live.id)).status, 403);
+  x = (await toCol(mgr, x, live.id)).data;
+  assert.deepEqual([x.review_status, (await inPlan(x)).column], ['approved', live.id]);
+  assert.equal((await toCol(ali, x, done.id)).status, 403, 'approved work stays where the approver put it');
+  assert.equal((await toCol(mgr, x, testing.id)).data.error, 'percent_required');
+  x = (await toCol(mgr, x, testing.id, { percent: 70 })).data;
+  assert.equal((await mgr.post(`${url}/tasks/${x.id}/move`, { version: x.version })).status, 400);
+  // rename and reorder keep the cards; the stage of a column is fixed; a removed column gives its cards to the first of the stage
+  const order = [testing, ...cols.filter(c => c !== testing && c !== live)].map(strip);
+  assert.equal((await put(order.map(c => (c.id === testing.id ? { ...c, stage: 'review' } : c)))).status, 400);
+  order[0].name_ar = 'فحص';
+  assert.equal((await put(order)).status, 200);
+  cols = (await plan()).columns;
+  assert.deepEqual([cols[0].id, cols[0].name_ar, (await inPlan(x)).column], [testing.id, 'فحص', testing.id]);
+  assert.equal((await put(order.slice(1))).status, 200);
+  assert.equal((await inPlan(x)).column, doing.id);
+  assert.equal((await toCol(mgr, x, testing.id)).data.error, 'column_not_found');
+  assert.equal((await put(null)).status, 200);
+  assert.deepEqual([(await plan()).columns, (await inPlan(x)).column], [std, 'doing']);
+  const row = (await mgr.get(url + '/audit')).data.rows[0];
+  assert.deepEqual([row.entity, row.new_value.columns.length], ['board', 4]);
+});
+
+test('columns: removing one while cards move into it never fails with a server error', async () => {
+  for (let i = 0; i < 6; i++) {
+    const d = await plan(), base = d.columns.map(({ key, id, ...c }) => c);
+    await mgr.put(url + '/board/columns', { columns: [...base, { stage: 'todo', name_ar: 'مؤقت' }], revision: d.columns_revision });
+    const e = await plan(), extra = e.columns.at(-1), xs = await Promise.all([1, 2, 3, 4].map(() => mk()));
+    const r = await Promise.all([...xs.map(x => mgr.post(`${url}/tasks/${x.id}/move`, { column: extra.id, version: x.version })),
+      mgr.put(url + '/board/columns', { columns: null, revision: e.columns_revision })]);
+    assert.ok(r.slice(0, 4).every(z => [200, 404].includes(z.status)) && r[4].status === 200, JSON.stringify(r.map(z => z.status)));
+    assert.ok((await plan()).tasks.every(z => ['todo', 'doing', 'review', 'done'].includes(z.column)));
+  }
+});
+
 test('dependencies: no circles, also when two are added at once; saved together with the edit or not at all', async () => {
   const a = await mk(), b = await mk({ depends_on: [a.id] }), c = await mk({ depends_on: [b.id] });
   assert.equal((await patch(mgr, a, { depends_on: [a.id] })).data.error, 'dependency_circle');

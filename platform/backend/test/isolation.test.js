@@ -76,6 +76,10 @@ test('ids of another project do not exist inside one\'s own project', async () =
 test('the database itself refuses a child under another project\'s parent', async () => {
   await assert.rejects(t.pool.query(`INSERT INTO tasks(project_id, component_id, title_ar, title_en) VALUES ($1,$2,'x','x')`, [B.id, A.comp.id]), /foreign key/);
   await assert.rejects(t.pool.query('INSERT INTO task_dependencies VALUES ($1,$2,$3)', [B.id, B.task.id, A.task.id]), /foreign key/);
+  const col = (await t.pool.query(`INSERT INTO board_columns(project_id, stage, name_ar, sort) VALUES ($1,'todo','secret-a1',9) RETURNING id`, [A.id])).rows[0].id;
+  await assert.rejects(t.pool.query('UPDATE tasks SET board_column_id=$1 WHERE id=$2', [col, B.task.id]), /foreign key/);
+  assert.equal((await admin.post(`${B.url}/tasks/${B.task.id}/move`, { column: col, version: 1 })).data.error, 'column_not_found');
+  await t.pool.query('DELETE FROM board_columns WHERE id=$1', [col]);
   await assert.rejects(t.pool.query('UPDATE tasks SET assignee_id=$1 WHERE id=$2', [A.mgr, B.task.id]), /foreign key/);
   await assert.rejects(t.pool.query('UPDATE components SET group_id=$1 WHERE id=$2', [A.group.id, B.comp.id]), /foreign key/);
   await assert.rejects(t.pool.query(`INSERT INTO task_notes(project_id, task_id, text, by_id, by_name) VALUES ($1,$2,'x',$3,'x')`, [B.id, A.task.id, A.mgr]), /foreign key/);
@@ -118,6 +122,7 @@ test('roles: member updates progress only, observer reads, client sees overall p
     assert.equal(await status(who, 'POST', url + '/groups', { name_ar: 'x', name_en: 'x' }), 403);
     assert.equal(await status(who, 'POST', url + '/members', { user_id: B.mgr, role: 'member' }), 403);
     assert.equal(await status(who, 'PATCH', url, { name_en: 'x' }), 403);
+    assert.equal(await status(who, 'PUT', url + '/board/columns', { columns: null, revision: 'x' }), 403);
     assert.equal(await status(who, 'GET', url + '/audit'), 403);
     assert.equal(await status(who, 'POST', url + '/milestones', { name_ar: 'x', name_en: 'x', due_date: '2030-01-01' }), 403);
     assert.equal(await status(who, 'POST', url + '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }), 403);

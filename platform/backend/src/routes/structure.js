@@ -2,8 +2,9 @@
 import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
-import { moveTo, STAGES } from '../services/board.js';
+import { moveTo, stageOf, STAGES } from '../services/board.js';
 import { today } from '../services/calendar.js';
+import { columnOf, columnsOf, lockColumn, saveColumns } from '../services/columns.js';
 import { audit } from '../services/logs.js';
 import { notifyAssigned } from '../services/notifications.js';
 import { planOf, setDependencies } from '../services/plan.js';
@@ -115,18 +116,47 @@ r.patch('/tasks/:id', need('task.progress'), async (req, res) => {
   }));
 });
 
-// Board: move a task to another column (services/board.js says what that changes).
+// Board: move a task to a column of the project, or to a stage (services/board.js says what that changes).
 r.post('/tasks/:id/move', need('task.progress'), async (req, res) => {
   const taskId = idParam(req.params.id);
-  const { version, stage, percent } = parse(req.body, { stage: oneOf(STAGES), percent: integer(1, 99), version: integer(1, 2147483647) }, { required: ['stage', 'version'] });
+  const b = parse(req.body, { stage: oneOf(STAGES), column: id, percent: integer(1, 99), version: integer(1, 2147483647) }, { required: ['version'] });
+  if (!b.stage === !b.column) throw bad('invalid_field', { field: 'column' });          // one of the two
   res.json(await projectTx(req, async db => {
-    const { row, change } = await update(db, req.scope.projectId, 'task', taskId, {}, { version, prepare: old => {
+    const column = b.column && await lockColumn(db, req.scope.projectId, b.column), columns = await columnsOf(db, req.scope.projectId);
+    const stage = column?.stage ?? b.stage, mayApprove = req.scope.can('task.approve');
+    let from;
+    const { row, change } = await update(db, req.scope.projectId, 'task', taskId, {}, { version: b.version, prepare: old => {
       if (old.assignee_id !== req.user.id && !req.scope.can('task.progress.any')) throw forbidden({ reason: 'not_assigned' });
-      return prepareTask(old, moveTo(old, stage, { percent, mayApprove: req.scope.can('task.approve'), day: today() }));
+      from = columnOf(columns, old, stageOf(old));
+      if (!column) return prepareTask(old, moveTo(old, stage, { percent: b.percent, mayApprove, day: today() }));
+      if (from.id === column.id) return {};
+      if (from.stage === 'done' && !mayApprove) throw forbidden({ permission: 'task.approve' });
+      return { ...prepareTask(old, moveTo(old, stage, { percent: b.percent, mayApprove, day: today() })), board_column_id: column.id };
     } });
-    if (change) await record(db, req, 'task', 'update', row, change);
+    if (change) {
+      // the audit trail names the columns; their ids mean nothing once a column is gone
+      const { board_column_id: a, ...before } = change.before, { board_column_id: z, ...after } = change.after;
+      const to = columnOf(columns, row, stageOf(row));
+      await record(db, req, 'task', 'update', row, from.id && to.id !== from.id
+        ? { before: { ...before, board_column: from.name_ar }, after: { ...after, board_column: to.name_ar } } : { before, after });
+    }
     return row;
   }));
+});
+
+// The columns of the board, saved as a whole with the revision the user was looking at; null: the standard ones.
+const columnList = (v, f) => {
+  if (v === null) return null;
+  if (!Array.isArray(v) || v.length > 12) throw bad('invalid_field', { field: f });
+  return v.map(c => ({ name_en: '', ...parse(c, { id, stage: oneOf(STAGES), name_ar: text(40, { required: true }), name_en: text(40) }, { required: ['stage', 'name_ar'] }) }));
+};
+r.put('/board/columns', need('project.manage'), async (req, res) => {
+  const b = parse(req.body, { columns: columnList, revision: text(16) }, { required: ['columns', 'revision'] });
+  await projectTx(req, async db => {
+    const change = await saveColumns(db, req.scope.projectId, b.columns, b.revision);
+    if (change) await audit(db, req, { projectId: req.scope.projectId, action: 'update', entity: 'board', label: req.scope.project.name_ar, ...change });
+  });
+  res.json({ ok: true });
 });
 
 // Board and Gantt chart

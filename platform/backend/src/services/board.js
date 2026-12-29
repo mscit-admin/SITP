@@ -1,5 +1,5 @@
-// Board columns. A column is not stored: it follows from progress, start and review, so the board and the task list
-// can never disagree. Pure functions.
+// Stages of the board. A stage is not stored: it follows from progress, start and review, so the board and the task list
+// can never disagree. The columns of a project (services/columns.js) each belong to one stage. Pure functions.
 import { bad, forbidden } from '../utils/http.js';
 
 export const STAGES = ['todo', 'doing', 'review', 'done'];
@@ -9,7 +9,7 @@ export function stageOf(t) {
   return t.percent > 0 || t.actual_start ? 'doing' : 'todo';
 }
 
-// The fields that bring task t into a column. Reopening finished work needs its new percentage: it is not guessed.
+// The fields that bring task t into a stage. Reopening finished work needs its new percentage: it is not guessed.
 export function moveTo(t, stage, { percent, mayApprove, day }) {
   const from = stageOf(t);
   if (from === stage) return {};
