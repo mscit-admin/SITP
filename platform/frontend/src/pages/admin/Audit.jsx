@@ -44,6 +44,8 @@ export function AuditList({ url, showProject = false, empty }) {
     if (k === 'role') return t('role_' + v);
     if (k === 'test_status') return t('test_' + v);
     if (k === 'review_status') return t('review_' + v);
+    if (k === 'mfa_mode') return word('sec_mfa_', v);
+    if (k === 'kind') return word('ann_', v);
     if (typeof v === 'object') return Object.values(v).map(x => (x && typeof x === 'object' ? JSON.stringify(x) : x)).join('، ') || '—';
     return String(v);
   };
@@ -55,7 +57,7 @@ export function AuditList({ url, showProject = false, empty }) {
       <thead><tr><th>{t('when')}</th><th>{t('who')}</th>{showProject && <th>{t('project')}</th>}<th>{t('what')}</th><th>{t('change')}</th></tr></thead>
       <tbody>{rows.map(r => (
         <tr key={r.seq}><td className="nowrap">{time(r.ts)}</td><td><bdi>{r.username}</bdi></td>{showProject && <td><bdi>{r.project_code ?? '—'}</bdi></td>}
-          <td>{word('act_', r.action)} {word('ent_', r.entity)} <strong><bdi>{r.label}</bdi></strong></td>
+          <td>{word('act_', r.action)} {word('ent_', r.entity)} <strong><bdi>{r.entity === 'settings' ? word('adm_', r.label) : r.label}</bdi></strong></td>
           <td className="small">{Object.keys({ ...r.old_value, ...r.new_value }).map(k => (
             <div key={k}><span className="muted">{field(k)}:</span> {r.old_value && <bdi>{shown(r, k, r.old_value[k])}</bdi>}{r.old_value && r.new_value && (lang === 'ar' ? ' ← ' : ' → ')}{r.new_value && <bdi>{shown(r, k, r.new_value[k])}</bdi>}</div>
           ))}</td></tr>

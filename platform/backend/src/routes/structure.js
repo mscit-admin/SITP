@@ -104,7 +104,8 @@ r.patch('/tasks/:id', need('task.progress'), async (req, res) => {
   res.json(await projectTx(req, async db => {
     const { row, change } = await update(db, req.scope.projectId, 'task', taskId, fields, { version, prepare: (old, f) => {
       if (old.assignee_id !== req.user.id && !req.scope.can('task.progress.any')) throw forbidden({ reason: 'not_assigned' });
-      if (old.review_status === 'approved' && f.review_status && f.review_status !== 'approved' && !req.scope.can('task.approve')) throw forbidden({ permission: 'task.approve' });
+      const reopens = (f.review_status && f.review_status !== 'approved') || f.percent < old.percent;
+      if (old.review_status === 'approved' && reopens && !req.scope.can('task.approve')) throw forbidden({ permission: 'task.approve' });
       return prepareTask(old, f);
     } });
     if (change?.after.assignee_id) await assigned(db, req, row);

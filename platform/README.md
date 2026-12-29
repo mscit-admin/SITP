@@ -35,7 +35,7 @@ deploy/    معالج التنصيب install.sh، وsystemd وnginx
 1. **العزل بين المشاريع:** أي مسار يخص مشروعًا يوضع تحت `/api/projects/:projectId` خلف `projectScope`، ويأخذ `project_id` من `req.scope` فقط. من ليس عضوًا يحصل على 404 نفسها كأن المشروع غير موجود. قاعدة البيانات تفرض العزل أيضًا بمفاتيح أجنبية مركبة `(project_id, id)`. أضف كل مسار جديد إلى `backend/test/isolation.test.js`.
 2. **كل تغيير يُسجَّل** في سجل التدقيق داخل المعاملة نفسها.
 3. **لا حذف:** أرشفة واستعادة.
-4. **كل نص بلغتين** في `frontend/src/i18n/messages.js`، وكل رمز خطأ له `err_<code>` (يفحصها الاختبار).
+4. **كل نص بلغتين** في `frontend/src/i18n/messages.js` (وصفحات الإدارة في `i18n/admin/`)، وكل رمز خطأ له `err_<code>` (يفحصها الاختبار).
 
 لإضافة مؤسسات (SaaS) لاحقًا: جدول `organizations` و`projects.organization_id`، ثم توسيع `projectScope` وقائمة المشاريع. ما تحت المشروع لا يتغير.
 

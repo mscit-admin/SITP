@@ -38,7 +38,7 @@ const ar = {
   page_of: '{from}–{to} من {total}', next: 'التالي', previous: 'السابق',
   // members
   role: 'الدور', role_admin: 'مدير النظام', role_manager: 'مدير مشروع', role_member: 'عضو', role_observer: 'مراقب', role_client: 'عميل',
-  role_hint_manager: 'يدير الهيكل والأعضاء ويعتمد المهام', role_hint_member: 'يحدّث المهام المسندة إليه ويضيف الملاحظات', role_hint_observer: 'قراءة فقط', role_hint_client: 'يرى نسبة التقدّم العامة فقط',
+  role_hint_manager: 'عادةً: يدير الهيكل والأعضاء ويعتمد المهام', role_hint_member: 'عادةً: يحدّث المهام المسندة إليه ويضيف الملاحظات', role_hint_observer: 'قراءة فقط', role_hint_client: 'يرى نسبة التقدّم العامة فقط',
   add_member: 'إضافة عضو', find_user: 'ابحث بالاسم أو اسم المستخدم (حرفان على الأقل)', no_matches: 'لا نتائج', remove_member_ask: 'إزالة {name} من المشروع؟', remove_member_note: 'يفقد الوصول إلى المشروع فورًا. تبقى ملاحظاته وسجل عمله، وتصبح مهامه بلا مسؤول.',
   managers_by_admin: 'تعيين مدراء المشروع أو إزالتهم من صلاحية مدير النظام فقط.', name: 'الاسم', disabled: 'معطّل',
   // users
@@ -122,7 +122,7 @@ const en = {
   no_tasks: 'No matching tasks', add_note: 'Add note', write_note: 'Write a note…', no_notes: 'No notes yet', notes_kept: 'Notes are kept with their author and time and cannot be changed.',
   page_of: '{from}–{to} of {total}', next: 'Next', previous: 'Previous',
   role: 'Role', role_admin: 'System administrator', role_manager: 'Project manager', role_member: 'Member', role_observer: 'Observer', role_client: 'Client',
-  role_hint_manager: 'Manages structure and members, approves tasks', role_hint_member: 'Updates the tasks assigned to them and adds notes', role_hint_observer: 'Read only', role_hint_client: 'Sees overall progress only',
+  role_hint_manager: 'Normally: manages structure and members, approves tasks', role_hint_member: 'Normally: updates the tasks assigned to them and adds notes', role_hint_observer: 'Read only', role_hint_client: 'Sees overall progress only',
   add_member: 'Add member', find_user: 'Search by name or username (2 letters or more)', no_matches: 'No results', remove_member_ask: 'Remove {name} from the project?', remove_member_note: 'They lose access at once. Their notes and history stay. Their tasks become unassigned.',
   managers_by_admin: 'Only system administrators appoint or remove project managers.', name: 'Name', disabled: 'Disabled',
   new_user: 'New user', username: 'Username', full_name: 'Full name', email: 'Email', system_admin: 'System administrator', active: 'Active', language: 'Language', last_login: 'Last sign-in', never: 'Never signed in', two_factor: 'Two-step verification', paused: 'Paused',

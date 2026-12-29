@@ -108,6 +108,7 @@ test('roles: member updates progress only, observer reads, client sees overall p
   assert.equal(await status('member', 'PATCH', task, { actual_start: '2020-01-01', version: await v() }), 403);
   assert.equal(await status('member', 'PATCH', task, { review_status: 'approved', version: await v() }), 403);
   assert.equal(await status('mgr', 'PATCH', task, { review_status: 'approved', version: await v() }), 200);
+  assert.equal(await status('member', 'PATCH', task, { percent: 1, version: await v() }), 403, 'approved work is not reopened by lowering it');
   // only an approver takes an approval back
   assert.equal(await status('member', 'PATCH', task, { review_status: 'in_review', version: await v() }), 403);
   assert.equal(await status('member', 'PATCH', task, { depends_on: [], version: await v() }), 403);
