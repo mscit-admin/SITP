@@ -230,8 +230,14 @@ if [ $SET_ADMIN = 1 ]; then
   ask ADMIN_NAME 'الاسم الكامل' 'Full name' "$(m 'مدير النظام' 'System administrator')" is_name
   secret ADMIN_PASSWORD 'كلمة المرور، 12 حرفًا على الأقل (لا تظهر أثناء الكتابة. Enter لتوليد كلمة مؤقتة)' 'Password, at least 12 characters (not shown while typing. Enter to generate a temporary one)' is_admin_password
 fi
+# a rule saved on the page Administration > Security policy wins over the settings file
+SAVED_MFA=; [ $EXISTING = 0 ] || SAVED_MFA=$(as_postgres psql -d "$(env_get PGDATABASE)" -Atc "SELECT value->>'mfa_mode' FROM app_settings WHERE key = 'security'" 2>/dev/null || true)
+if [ -n "$SAVED_MFA" ]; then
+  say "التحقق بخطوتين محدد من صفحة «سياسة الأمان» في المنصة ($SAVED_MFA)، ويُغيَّر منها." "Two-step verification is set on the platform's Security policy page ($SAVED_MFA); change it there."
+else
 say $'\nالتحقق بخطوتين (تطبيق مصادقة على الهاتف):\n  1) إلزامي لمدراء النظام\n  2) إلزامي للجميع\n  3) اختياري للجميع' $'\nTwo-step verification (an authenticator app on the phone):\n  1) Required for system administrators\n  2) Required for everyone\n  3) Optional for everyone'
 choose MFA "$MFA" 3
+fi
 
 say $'\n── قاعدة البيانات والنظام ──' $'\n── Database and system ──'
 if [ $EXISTING = 0 ]; then secret DB_PASSWORD 'كلمة مرور قاعدة البيانات (Enter لتوليدها تلقائيًا، وهو الأفضل)' 'Database password (Enter to generate one, which is best)' is_db_password; fi
@@ -242,7 +248,7 @@ FIREWALL=0
 if command -v ufw >/dev/null && grep -q '^Status: active' <<<"$(ufw status 2>/dev/null)" && yes_no 'الجدار الناري ufw مفعّل. أفتح فيه منافذ المنصة؟' 'The ufw firewall is on. Open the platform ports in it?' y; then FIREWALL=1; fi
 
 URL=https://$ADDRESS; [ "$HTTPS_PORT" = 443 ] || URL=$URL:$HTTPS_PORT
-MFA_MODE=$(case $MFA in 1) echo admins ;; 2) echo required ;; *) echo optional ;; esac)
+MFA_MODE=${SAVED_MFA:-$(case $MFA in 1) echo admins ;; 2) echo required ;; *) echo optional ;; esac)}
 generated() { if [ -n "$1" ]; then m 'التي كتبتها' 'the one you typed'; else m 'تُولَّد تلقائيًا' 'generated'; fi; }
 say $'\n═══ الملخص ═══' $'\n═══ Summary ═══'
 say "  الرابط:              $URL" "  Address:             $URL"
@@ -250,7 +256,7 @@ say "  تحويل HTTP:          $([ "$HTTP_PORT" = 0 ] && echo 'متوقف' || 
 say "  المنفذ الداخلي:      $API_PORT" "  Internal port:       $API_PORT"
 say "  الشهادة:             $([ "$TLS" = 1 ] && echo 'ذاتية' || echo "$CERT")" "  Certificate:         $([ "$TLS" = 1 ] && echo self-signed || echo "$CERT")"
 [ $SET_ADMIN = 0 ] || say "  مدير النظام:         $ADMIN_USER ($ADMIN_NAME)، كلمة المرور: $(generated "$ADMIN_PASSWORD")" "  Administrator:       $ADMIN_USER ($ADMIN_NAME), password: $(generated "$ADMIN_PASSWORD")"
-say "  التحقق بخطوتين:      $(case $MFA in 1) echo 'لمدراء النظام' ;; 2) echo 'للجميع' ;; *) echo 'اختياري' ;; esac)" "  Two-step sign-in:    $MFA_MODE"
+say "  التحقق بخطوتين:      $(case $MFA_MODE in admins) echo 'لمدراء النظام' ;; required) echo 'للجميع' ;; *) echo 'اختياري' ;; esac)" "  Two-step sign-in:    $MFA_MODE"
 [ $EXISTING = 1 ] || say "  كلمة مرور القاعدة:   $(generated "$DB_PASSWORD")" "  Database password:   $(generated "$DB_PASSWORD")"
 say "  المنطقة الزمنية:     $ZONE" "  Time zone:           $ZONE"
 say "  المجلد:              $PLATFORM" "  Folder:              $PLATFORM"
@@ -311,7 +317,7 @@ if [ $SET_ADMIN = 1 ]; then
     CODE=0; printf '%s\n' "$ADMIN_PASSWORD" | as_pmp scripts/create-admin.js "$ADMIN_USER" "$ADMIN_NAME" --password-stdin >>"$LOG" 2>&1 || CODE=$?
     [ $CODE = 0 ] && break
     [ $CODE = 2 ] || false
-    no 'كلمة المرور شائعة أو طويلة جدًا. اختر غيرها.' 'The password is too common or too long. Choose another.' || true
+    no 'كلمة المرور شائعة أو طويلة جدًا، أو أقصر مما تطلبه سياسة الأمان. اختر غيرها.' 'The password is too common, too long, or shorter than the security policy asks. Choose another.' || true
     secret ADMIN_PASSWORD 'كلمة المرور (Enter لتوليد كلمة مؤقتة)' 'Password (Enter to generate a temporary one)' is_admin_password
   done
 fi
