@@ -1,22 +1,42 @@
 # دليل التثبيت
 
-لخادم جديد بنظام Ubuntu 24.04. المسارات: الكود في `/opt/pmp`، والإعدادات في `/etc/pmp`. نفّذ الأوامر بصلاحية root من جذر المستودع.
+لخادم Ubuntu Server 24.04. الكود في `/opt/projects/SITP`، والإعدادات في `/etc/pmp`. الأوامر لمستخدم عادي يملك صلاحية `sudo`.
+
+لا تضع المجلد داخل `/home`: خدمة النظام ممنوعة من قراءته. ولتغيير المسار عدّله في الأوامر وفي ملفي `deploy/`.
 
 ## 1. المتطلبات
 
-Node.js 22.12 أو أحدث (من [NodeSource](https://github.com/nodesource/distributions)؛ نسخة Ubuntu 24.04 المدمجة أقدم من المطلوب)، ثم:
+```bash
+sudo apt-get update && sudo apt-get install -y git curl openssl postgresql nginx
+```
+
+يلزم Node.js 22.12 أو أحدث، ونسخة Ubuntu المدمجة أقدم من ذلك:
 
 ```bash
-apt-get install -y postgresql nginx rsync
+curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 ```
 
 ```bash
-node --version
+sudo apt-get install -y nodejs && node --version
 ```
 
-## 2. قاعدة البيانات
+## 2. الكود
 
-سيُطلب منك إدخال كلمة مرور لمستخدم القاعدة. احفظها للخطوة 4.
+```bash
+sudo mkdir -p /opt/projects && sudo git clone -b main https://github.com/mscit-admin/SITP.git /opt/projects/SITP
+```
+
+```bash
+cd /opt/projects/SITP/platform/backend && sudo npm ci --omit=dev
+```
+
+```bash
+cd /opt/projects/SITP/platform/frontend && sudo npm ci && sudo npm run build
+```
+
+## 3. قاعدة البيانات
+
+سيُطلب منك اختيار كلمة مرور لمستخدم القاعدة. احفظها للخطوة 4.
 
 ```bash
 sudo -u postgres createuser --pwprompt pmp
@@ -26,31 +46,27 @@ sudo -u postgres createuser --pwprompt pmp
 sudo -u postgres createdb --owner=pmp --encoding=UTF8 --template=template0 pmp
 ```
 
-## 3. الكود
-
-```bash
-useradd --system --home-dir /opt/pmp --shell /usr/sbin/nologin pmp
-```
-
-```bash
-mkdir -p /opt/pmp /etc/pmp && rsync -a --delete --exclude node_modules --exclude dist --exclude .env platform/ /opt/pmp/
-```
-
-```bash
-cd /opt/pmp/backend && npm ci --omit=dev && cd ../frontend && npm ci && npm run build
-```
-
 ## 4. الإعدادات
 
 ```bash
-install -m 640 -o root -g pmp /opt/pmp/backend/.env.example /etc/pmp/pmp.env
+sudo useradd --system --home-dir /opt/projects/SITP --shell /usr/sbin/nologin pmp
 ```
 
 ```bash
-openssl rand -base64 48
+sudo mkdir -p /etc/pmp/tls && sudo install -m 640 -o root -g pmp /opt/projects/SITP/platform/backend/.env.example /etc/pmp/pmp.env
 ```
 
-ضع الناتج في `APP_SECRET` داخل `/etc/pmp/pmp.env`، وكلمة مرور القاعدة في `PGPASSWORD`. إن احتوت كلمة المرور على `#` أو مسافة فضعها بين علامتي اقتباس.
+يولّد هذا الأمر المفتاح السري ويضعه في الملف:
+
+```bash
+sudo sed -i "s|^APP_SECRET=.*|APP_SECRET=$(openssl rand -base64 48 | tr -d '\n')|" /etc/pmp/pmp.env
+```
+
+افتح الملف وضع كلمة مرور القاعدة في `PGPASSWORD`. إن احتوت على `#` أو مسافة فضعها بين علامتي اقتباس:
+
+```bash
+sudo nano /etc/pmp/pmp.env
+```
 
 > **احفظ `APP_SECRET` في مكان آمن خارج الخادم.** بدونه لا يعمل التحقق بخطوتين ولا رموز الاسترجاع بعد استعادة نسخة احتياطية.
 
@@ -61,13 +77,13 @@ openssl rand -base64 48
 ينشئ الأمر الجداول أيضًا، ويعرض كلمة مرور مؤقتة مرة واحدة:
 
 ```bash
-cd /opt/pmp/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/create-admin.js admin "مدير النظام"
+cd /opt/projects/SITP/platform/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/create-admin.js admin "مدير النظام"
 ```
 
 ## 6. الخدمة
 
 ```bash
-cp /opt/pmp/deploy/pmp.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now pmp
+sudo cp /opt/projects/SITP/platform/deploy/pmp.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now pmp
 ```
 
 ```bash
@@ -77,43 +93,65 @@ curl -s http://127.0.0.1:3100/api/health
 النتيجة المتوقعة `{"ok":true}`. إن لم تظهر، فالسبب في السجل:
 
 ```bash
-journalctl -u pmp -n 50 --no-pager
+sudo journalctl -u pmp -n 50 --no-pager
 ```
 
-## 7. nginx والشهادة
+## 7. الشهادة وnginx
 
-الموقع يعمل عبر HTTPS فقط. ضع الشهادة ومفتاحها في `/etc/pmp/tls/fullchain.pem` و`/etc/pmp/tls/privkey.pem`، ثم انسخ الملف وعدّل فيه `pmp.example.ly` إلى عنوانك:
+الدخول يعمل عبر HTTPS فقط. استبدل `pmp.example.ly` في الأوامر التالية بعنوان موقعك.
+
+**إن كانت لديك شهادة:** ضعها في `/etc/pmp/tls/fullchain.pem` ومفتاحها في `/etc/pmp/tls/privkey.pem`.
+
+**للتجربة أو لشبكة داخلية:** أنشئ شهادة موقّعة ذاتيًا. يعرض المتصفح تحذيرًا عند أول دخول:
 
 ```bash
-cp /opt/pmp/deploy/nginx.conf /etc/nginx/sites-available/pmp && ln -s /etc/nginx/sites-available/pmp /etc/nginx/sites-enabled/pmp
+sudo openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=pmp.example.ly" -addext "subjectAltName=DNS:pmp.example.ly" -keyout /etc/pmp/tls/privkey.pem -out /etc/pmp/tls/fullchain.pem
 ```
+
+ثم في الحالتين:
 
 ```bash
-nginx -t && systemctl reload nginx
+sudo sed 's/pmp\.example\.ly/pmp.example.ly/g' /opt/projects/SITP/platform/deploy/nginx.conf | sudo tee /etc/nginx/sites-available/pmp > /dev/null
 ```
 
-افتح العنوان في المتصفح وادخل بحساب المدير. سيُطلب تفعيل التحقق بخطوتين ثم تغيير كلمة المرور.
+في الأمر السابق غيّر العنوان **الثاني** فقط (الذي بلا شرطات مائلة).
+
+```bash
+sudo ln -sf /etc/nginx/sites-available/pmp /etc/nginx/sites-enabled/pmp && sudo nginx -t && sudo systemctl reload nginx
+```
+
+إن كان الجدار الناري `ufw` مفعّلًا:
+
+```bash
+sudo ufw allow 'Nginx Full'
+```
+
+يجب أن يشير العنوان إلى الخادم في DNS أو في ملف hosts على جهازك. افتحه في المتصفح وادخل باسم `admin` وكلمة المرور المؤقتة. سيُطلب تفعيل التحقق بخطوتين ثم تغيير كلمة المرور.
 
 ثم افتح **تقويم العمل**: العطلة الأسبوعية مضبوطة على الجمعة والسبت، وأضف العطلات الرسمية للسنة.
 
 ## استيراد كتالوج النظام السابق (اختياري)
 
-ينشئ مشروعًا بالإدارات والتطبيقات والوظائف دون نسب الإنجاز أو الملاحظات. من جذر المستودع، بعد نسخ الملف إلى مكان يقرؤه المستخدم `pmp`:
+ينشئ مشروعًا بالإدارات والتطبيقات والوظائف دون نسب الإنجاز أو الملاحظات:
 
 ```bash
-install -m 644 backend/src/db/seed/catalog.json /opt/pmp/catalog.json
-```
-
-```bash
-cd /opt/pmp/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/import-catalog.js ../catalog.json ERP "منظومة ERP" "ERP system"
+cd /opt/projects/SITP/platform/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/import-catalog.js ../../backend/src/db/seed/catalog.json ERP "منظومة ERP" "ERP system"
 ```
 
 ## التحديث
 
-خذ نسخة احتياطية أولًا، ثم كرر أمري `rsync` و`npm` من الخطوة 3 (أمر `mkdir` لا يضر تكراره)، ثم:
+خذ نسخة احتياطية أولًا، ثم:
 
 ```bash
-systemctl restart pmp
+cd /opt/projects/SITP && sudo git pull --ff-only
+```
+
+```bash
+cd /opt/projects/SITP/platform/backend && sudo npm ci --omit=dev && cd ../frontend && sudo npm ci && sudo npm run build
+```
+
+```bash
+sudo systemctl restart pmp
 ```
 
 تعمل الترحيلات الجديدة عند الإقلاع. الترحيلات للأمام فقط، فالرجوع إلى إصدار سابق يكون باستعادة النسخة الاحتياطية.
@@ -123,23 +161,27 @@ systemctl restart pmp
 لا يوجد نسخ احتياطي داخل النظام بعد. خذ نسخة يومية وانقلها خارج الخادم، ومعها `/etc/pmp/pmp.env` في مكان منفصل. النسخة **غير مشفّرة** وتحتوي كل البيانات.
 
 ```bash
-install -d -m 700 -o postgres /var/backups/pmp && sudo -u postgres pg_dump -Fc -f /var/backups/pmp/pmp-$(date +%F).dump pmp
+sudo install -d -m 700 -o postgres /var/backups/pmp && sudo -u postgres pg_dump -Fc -f /var/backups/pmp/pmp-$(date +%F).dump pmp
 ```
 
-الاستعادة إلى قاعدة فارغة:
+الاستعادة **تحذف القاعدة الحالية** وتضع النسخة مكانها. غيّر `YYYY-MM-DD` إلى تاريخ النسخة، وتأكد من وجود الملف قبل البدء:
 
 ```bash
-systemctl stop pmp && sudo -u postgres dropdb pmp && sudo -u postgres createdb --owner=pmp --encoding=UTF8 --template=template0 pmp
+sudo ls -l /var/backups/pmp/
 ```
 
 ```bash
-sudo -u postgres pg_restore --exit-on-error -d pmp /var/backups/pmp/pmp-YYYY-MM-DD.dump && systemctl start pmp
+sudo systemctl stop pmp && sudo -u postgres dropdb pmp && sudo -u postgres createdb --owner=pmp --encoding=UTF8 --template=template0 pmp
+```
+
+```bash
+sudo -u postgres pg_restore --exit-on-error -d pmp /var/backups/pmp/pmp-YYYY-MM-DD.dump && sudo systemctl start pmp
 ```
 
 ## فحص سلامة السجل
 
 ```bash
-cd /opt/pmp/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/verify-audit.js
+cd /opt/projects/SITP/platform/backend && sudo -u pmp PMP_ENV_FILE=/etc/pmp/pmp.env node scripts/verify-audit.js
 ```
 
 الفحص يكشف التعديل والحذف داخل السجل. من يملك صلاحية كاملة على قاعدة البيانات يستطيع إعادة بناء السلسلة كلها، فاحتفظ بالنسخ الاحتياطية خارج الخادم.

@@ -6,7 +6,7 @@ Wants=network-online.target
 
 [Service]
 User=pmp
-WorkingDirectory=/opt/pmp/backend
+WorkingDirectory=/opt/projects/SITP/platform/backend
 Environment=PMP_ENV_FILE=/etc/pmp/pmp.env
 ExecStart=/usr/bin/node src/server.js
 Restart=on-failure
