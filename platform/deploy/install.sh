@@ -60,9 +60,26 @@ port_free() {
   local used; used=$(ss -Hltnp "sport = :$1" 2>/dev/null || true)
   [ -z "$used" ] || grep -q "\"$2\"" <<<"$used"
 }
+# the configuration file of another nginx site that would answer for this address on this port, if any:
+# nginx only warns about that, and serves the other site
+other_site() {
+  command -v nginx >/dev/null || return 0
+  { nginx -T 2>/dev/null || true; } | sed -e '/^# configuration file /b' -e 's/#.*//' -e 's/[{};]/ &\n/g' | awk -v port="$1" -v name="$ADDRESS" '
+    function done_() { if (hit && !found) { print file; found = 1 } hit = on = named = 0 }
+    /^# configuration file / { done_(); file = $4; sub(/:$/, "", file); next }
+    file ~ /\/pmp$/ { next }
+    $1 == "server" && $2 == "{" { done_() }
+    $1 == "listen" { p = $2; a = ""; if (p ~ /:[0-9]+$/) { a = p; sub(/:[0-9]+$/, "", a); sub(/^.*:/, "", p) } else if (p !~ /^[0-9]+$/) { a = p; p = 80 }
+      if (p == port) { on = 1; if (a !~ /^(|\*|0\.0\.0\.0|127\..*|localhost|\[::1?\])$/) hit = 1 } }
+    $1 == "server_name" { for (i = 2; i <= NF; i++) if ($i == name) named = 1 }
+    on && named { hit = 1 }
+    END { done_() }'
+}
+no_other_site() { local f; f=$(other_site "$1"); [ -z "$f" ] || no "موقع آخر على nginx يستخدم المنفذ $1 لهذا العنوان ($f). اختر منفذًا آخر" "Another nginx site already uses port $1 for this address ($f). Choose another port"; }
 is_https_port() {
   port_number "$1" || { no 'رقم منفذ من 1 إلى 65535' 'A port number from 1 to 65535'; return; }
-  port_free "$1" nginx || no "المنفذ $1 يستخدمه برنامج آخر على هذا الخادم" "Port $1 is used by another program on this server"
+  port_free "$1" nginx || no "المنفذ $1 يستخدمه برنامج آخر على هذا الخادم" "Port $1 is used by another program on this server" || return
+  no_other_site "$1"
 }
 is_http_port() { [ "$1" = 0 ] && return; [ "$1" != "$HTTPS_PORT" ] || { no 'اختر منفذًا مختلفًا عن منفذ HTTPS' 'Choose a port other than the HTTPS port'; return; }; is_https_port "$1"; }
 is_api_port() {
@@ -331,8 +348,14 @@ run systemctl enable nginx; run systemctl reload-or-restart nginx
 if [ $FIREWALL = 1 ]; then run ufw allow "$HTTPS_PORT/tcp"; [ "$HTTP_PORT" = 0 ] || run ufw allow "$HTTP_PORT/tcp"; fi
 
 step 'فحص الرابط' 'Checking the address'
-SEEN=0; for _ in 1 2 3 4 5; do curl -fsk --noproxy '*' --connect-to "$ADDRESS:$HTTPS_PORT:127.0.0.1:$HTTPS_PORT" "$URL/api/health" >/dev/null 2>&1 && { SEEN=1; break; }; sleep 1; done
-[ $SEEN = 1 ]
+# the address itself when it is this server's own: a site listening on that one address would win over ours
+AT=127.0.0.1; [ "$MODE" = 1 ] && grep -qwF -- "$ADDRESS" <<<"$(hostname -I 2>/dev/null)" && AT=$ADDRESS
+fetch() { curl -sk --max-time 10 --noproxy '*' --connect-to "$ADDRESS:$HTTPS_PORT:$AT:$HTTPS_PORT" "$URL$1" "${@:2}"; }
+SEEN=0; for _ in 1 2 3 4 5; do [ "$(fetch /api/health)" = '{"ok":true}' ] && [ "$(fetch / | sha256sum)" = "$(sha256sum <"$PLATFORM/frontend/dist/index.html")" ] && { SEEN=1; break; }; sleep 1; done
+if [ $SEEN = 0 ]; then
+  { echo "$URL answers with something other than the platform:"; fetch / -D - | head -n 12; nginx -t; } >>"$LOG" 2>&1 || true
+  false
+fi
 
 if [ $IMPORT = 1 ]; then
   step 'استيراد الكتالوج' 'Importing the catalogue'
