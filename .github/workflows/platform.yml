@@ -33,6 +33,8 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: platform/*/package-lock.json
+      - name: Installer script
+        run: bash -n platform/deploy/install.sh && shellcheck -S error platform/deploy/install.sh
       - name: Backend tests
         working-directory: platform/backend
         env:

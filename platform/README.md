@@ -27,7 +27,7 @@ backend/   Node.js + Express 5 + PostgreSQL
   src/services/structure.js كل استعلامات الهيكل والمهام والملاحظات
   src/db/migrations/        ترحيلات للأمام فقط، تعمل عند الإقلاع
 frontend/  React 19 + Vite، عربي RTL افتراضي
-deploy/    systemd وnginx
+deploy/    معالج التنصيب install.sh، وsystemd وnginx
 ```
 
 ## قواعد لا تُكسر
