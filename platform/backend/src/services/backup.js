@@ -1,6 +1,6 @@
 // Encrypted backups: made by the service once a day into its own folder, checked by reading them back, and restored while
-// the service starts, before it answers anyone. Settings key `backup`: { daily, hour, keep, keys: [{ id, sealed, at }] };
-// the last key is the one in use, the ones before it still open the older files.
+// the service starts, before it answers anyone. Settings key `backup`: { daily, hour, keep, keys: [{ id, sealed, at }], offsite_* };
+// the last key is the one in use, the ones before it still open the older files. offsite_*: services/offsite.js.
 import { spawn } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
 import fs from 'node:fs/promises';
@@ -20,10 +20,10 @@ import { forgetSettings, getSettings } from './settings.js';
 
 export { BackupError, newKey };
 export const KEY = 'backup';
-export const DEFAULTS = { daily: true, hour: 2, keep: 14, keys: [] };
-export const LIMITS = { hour: { min: 0, max: 23 }, keep: { min: 3, max: 90 }, old_hours: 48, off_server_days: 7 };
+export const DEFAULTS = { daily: true, hour: 2, keep: 14, keys: [], offsite_enabled: false, offsite_host: '', offsite_port: 22, offsite_username: '', offsite_folder: '', offsite_keep: 30 };
+export const LIMITS = { hour: { min: 0, max: 23 }, keep: { min: 3, max: 90 }, offsite_keep: { min: 3, max: 365 }, old_hours: 48, off_server_days: 7 };
 const KEEP_SAFETY = 3;                                    // backups made by a restore before it starts
-const NAME = /^pmp-\d{8}-\d{6}-(auto|manual|before-restore)\.pmpbak$/;
+export const NAME = /^pmp-\d{8}-\d{6}-(auto|manual|before-restore)\.pmpbak$/;
 const version = JSON.parse(await fs.readFile(new URL('../../package.json', import.meta.url), 'utf8')).version;
 const migrationsDir = fileURLToPath(new URL('../db/migrations', import.meta.url));
 const newest = async () => (await fs.readdir(migrationsDir)).filter(f => f.endsWith('.sql')).sort().at(-1);
@@ -43,7 +43,7 @@ export function filePath(name) { if (!NAME.test(name)) throw new BackupError('ba
 
 // What has to survive a restart, beside the files: { auto_day, error, error_at, downloaded_at }
 export const readState = async () => JSON.parse(await fs.readFile(inFolder('state.json'), 'utf8').catch(() => '{}'));
-const replace = async (name, data) => { await fs.writeFile(inFolder(name + '.new'), JSON.stringify(data), { mode: 0o600 }); await fs.rename(inFolder(name + '.new'), inFolder(name)); };
+export const replace = async (name, data) => { await fs.writeFile(inFolder(name + '.new'), JSON.stringify(data), { mode: 0o600 }); await fs.rename(inFolder(name + '.new'), inFolder(name)); };
 export const noteState = async change => replace('state.json', { ...await readState(), ...change });
 export const lastRestore = async () => JSON.parse(await fs.readFile(inFolder('restore.json'), 'utf8').catch(() => 'null'));
 
@@ -180,7 +180,9 @@ export async function restore(file, key, { actor = null } = {}) {
     const theirs = ((await row(KEY))?.keys ?? []).map(k => (other ? { ...k, sealed: encrypt(decrypt(k.sealed, KEY, 'backup-key', old), KEY, 'backup-key') } : k)), mine = kept?.keys ?? [];
     const keys = [...theirs.filter(k => !mine.some(m => m.id === k.id)), ...mine];
     if (!keys.some(k => k.id === keyId(key))) keys.unshift(sealKey(key));
-    await put(KEY, { ...await row(KEY), ...kept, keys });
+    // where copies go is decided on each server: the other place in the file is taken only when there is none here, and turned off
+    const place = Object.keys(kept ?? {}).some(k => k.startsWith('offsite_')), theirRest = Object.entries(await row(KEY) ?? {}).filter(([k]) => !place || !k.startsWith('offsite_'));
+    await put(KEY, { ...Object.fromEntries(theirRest), ...kept, keys, offsite_enabled: kept?.offsite_enabled ?? false });
     if (other) {                                          // from another server: what it had encrypted gets the key of this one
       for (const u of (await c.query('SELECT id, totp_secret FROM users WHERE totp_secret IS NOT NULL')).rows) await c.query('UPDATE users SET totp_secret = $2 WHERE id = $1', [u.id, encrypt(decrypt(u.totp_secret, u.id, 'totp', old), u.id)]);
       await c.query('DELETE FROM user_recovery_codes');    // only their hashes are known; new ones are made on the profile page

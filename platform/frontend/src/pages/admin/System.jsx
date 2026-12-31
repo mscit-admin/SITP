@@ -23,7 +23,7 @@ export default function System() {
   );
 }
 
-const LIMIT = { postgres: 'postgres', disk: 'free_disk_pct', memory: 'free_memory_pct', backups: 'backup_hours' };
+const LIMIT = { postgres: 'postgres', disk: 'free_disk_pct', memory: 'free_memory_pct', backups: 'backup_hours', offsite: 'backup_hours' };
 function Item({ name, item, limits }) {
   const { t } = useI18n(), Body = BODY[name];
   return (
@@ -77,5 +77,9 @@ const BODY = {
   backups: function Backups({ last_at, size_bytes, downloaded_at }) {
     const { t, time } = useI18n();
     return <>{last_at && <Facts rows={[[t('sys_last_backup'), time(last_at)], [t('sys_size'), <Bytes n={size_bytes} />], [t('sys_downloaded'), downloaded_at ? time(downloaded_at) : t('sys_none_yet')]]} />}<p><Link to="/admin/backups">{t('adm_backups')}</Link></p></>;
+  },
+  offsite: function Offsite({ last_copy_at, copy_error, copy_error_at }) {
+    const { t, time } = useI18n();
+    return last_copy_at || copy_error ? <Facts rows={[[t('of_last'), last_copy_at ? time(last_copy_at) : t('sys_none_yet')], copy_error && [t('of_last_error'), <>{time(copy_error_at)}<div className="muted small">{t('err_' + copy_error)}</div></>]]} /> : null;
   },
 };

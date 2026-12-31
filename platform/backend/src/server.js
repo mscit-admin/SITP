@@ -4,6 +4,7 @@ import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
 import { cleanUploads } from './services/attachments.js';
 import { dailyBackup, restorePending } from './services/backup.js';
+import { copyDue, copyNow } from './services/offsite.js';
 import { closeStreams } from './services/live.js';
 import { logger } from './services/logs.js';
 import { cleanMailLog, sendNews } from './services/mail.js';
@@ -32,7 +33,8 @@ setInterval(uploads, 3600_000).unref();
 setInterval(() => sendNews().catch(e => logger.error({ err: e.message }, 'sending email failed')), 60_000).unref();
 setInterval(cleanMailLog, 3600_000).unref();
 
-setInterval(() => dailyBackup().catch(e => logger.error({ err: e.message }, 'daily backup failed')), 60_000).unref();
+setInterval(() => dailyBackup().then(name => { if (name) copyNow(); }).catch(e => logger.error({ err: e.message }, 'daily backup failed')), 60_000).unref();
+setInterval(() => copyDue().catch(e => logger.error({ err: e.message }, 'copying backups failed')), 60_000).unref();
 
 let stopping = false;
 // pmp:restart ends with a code that makes systemd start the service again (Restart=on-failure)
