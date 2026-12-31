@@ -4,9 +4,12 @@ import { query } from '../db/pool.js';
 import { loadCalendar, today } from '../services/calendar.js';
 import { TASK_LABELS } from '../services/labels.js';
 import { openStream } from '../services/live.js';
+import { CHOICES, GROUPS, prefsOf } from '../services/mail.js';
+import { mailSettings } from '../services/mailer.js';
 import { listNotifications, markRead, unreadCount } from '../services/notifications.js';
 import { taskSchedule } from '../services/schedule.js';
 import { LIVE_TASKS } from '../services/structure.js';
+import { oneOf, parse } from '../utils/http.js';
 
 const r = Router();
 
@@ -29,6 +32,17 @@ r.post('/notifications/read', async (req, res) => {
   const upTo = Number.isInteger(req.body?.up_to) ? Math.max(0, Math.min(req.body.up_to, 2147483647)) : 0;
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(n => Number.isInteger(n) && n > 0 && n <= 2147483647).slice(0, 200) : [];
   await markRead(req.user.id, { upTo, ids });
+  res.json({ ok: true });
+});
+
+// What of the news also comes by email. The address itself is the administrator's to change.
+r.get('/email', async (req, res) => {
+  const u = (await query('SELECT email, email_prefs FROM users WHERE id = $1', [req.user.id])).rows[0], s = await mailSettings();
+  res.json({ enabled: s.enabled, digest_hour: s.digest_hour, address: u.email, prefs: prefsOf(u.email_prefs) });
+});
+r.patch('/email', async (req, res) => {
+  const f = parse(req.body, Object.fromEntries(Object.keys(GROUPS).map(g => [g, oneOf(CHOICES)])));
+  await query('UPDATE users SET email_prefs = email_prefs || $2 WHERE id = $1', [req.user.id, JSON.stringify(f)]);
   res.json({ ok: true });
 });
 

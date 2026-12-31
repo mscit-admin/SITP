@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Confirm, Dialog, Form, Input, Loaded, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
+import { hourText } from './admin/Email.jsx';
 import { Device } from './admin/Sessions.jsx';
 import { Enrol, RecoveryCodes } from './SignIn.jsx';
 
@@ -47,9 +49,29 @@ export default function Profile() {
           ) : <button className="btn primary" onClick={() => setDialog('enable')}>{t('enable_2fa')}</button>}
         </section>
       </div>
+      <ByEmail />
       <MySessions />
       {dialog && <TwoFactorDialog kind={dialog} onClose={close} />}
     </>
+  );
+}
+
+// What of the notifications also comes by email: soon, once a day or not. Shown while the platform sends email.
+const GROUPS = ['assigned', 'mention', 'dates', 'follow'], CHOICES = ['now', 'daily', 'off'];
+function ByEmail() {
+  const { t } = useI18n(), { attempt } = useToast(), { hash } = useLocation(), ref = useRef(null);
+  const state = useLoad(() => api.get('/me/email'), []), d = state.data;
+  useEffect(() => { if (d?.enabled && hash === '#email') ref.current?.scrollIntoView(); }, [d?.enabled, hash]);
+  if (!d?.enabled) return null;
+  const set = async (g, v) => { await attempt(() => api.patch('/me/email', { [g]: v })); state.reload(); };
+  return (
+    <section className="card ses-card" id="email" ref={ref}>
+      <h2>{t('em_mine')}</h2>
+      {d.address ? <><p className="muted">{t('em_mine_d', { address: d.address })}</p>
+        <ul className="em-groups">{GROUPS.map(g => <li key={g}><label htmlFor={'em-' + g}>{t('em_g_' + g)}</label>
+          <select id={'em-' + g} value={d.prefs[g]} onChange={e => set(g, e.target.value)}>{CHOICES.map(c => <option key={c} value={c}>{t('em_' + c, { hour: hourText(d.digest_hour) })}</option>)}</select></li>)}</ul></>
+        : <p className="notice">{t('em_no_address')}</p>}
+    </section>
   );
 }
 

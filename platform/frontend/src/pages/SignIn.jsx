@@ -26,13 +26,17 @@ export function Enrol({ setup, onCodes }) {
   );
 }
 
+export function AuthHead() {
+  const { t, lang } = useI18n(), brand = useBranding(), message = brand['message_' + lang];
+  return <div className="auth-head">{brand.logo ? <Logo src={brand.logo} /> : <span className="side-mark" aria-hidden="true">{[...t('app').trim()][0]}</span>}<p className="brand">{t('app')}</p>{message && <p className="muted pre">{message}</p>}</div>;
+}
 export default function SignIn() {
-  const { t, lang, errText } = useI18n(), brand = useBranding(), message = brand['message_' + lang];
+  const { t, errText } = useI18n();
   const { stage, expired, refresh, signOut } = useSession();
   return (
     <main className="auth">
       <div className="card">
-        <div className="auth-head">{brand.logo ? <Logo src={brand.logo} /> : <span className="side-mark" aria-hidden="true">{[...t('app').trim()][0]}</span>}<p className="brand">{t('app')}</p>{message && <p className="muted pre">{message}</p>}</div>
+        <AuthHead />
         {stage === 'verify' ? <Verify onDone={refresh} /> : stage === 'enroll' ? <FirstEnrolment onDone={refresh} /> : (
           <>{expired && <p className="notice" role="status">{errText({ code: 'not_authenticated' })}</p>}<Credentials onDone={refresh} /></>
         )}

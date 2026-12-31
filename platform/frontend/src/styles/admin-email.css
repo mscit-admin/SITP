@@ -1,0 +1,3 @@
+.em-form { margin-block-end: 1rem; } .em-form h2 { margin-block: 1.1rem .6rem; } .em-form > h2:first-child { margin-block-start: 0; }
+.em-groups li { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1rem; padding-block: .45rem; flex-wrap: wrap; } .em-groups li + li { border-block-start: 1px solid var(--line); } .em-groups select { inline-size: 15rem; max-inline-size: 100%; }
+#email { scroll-margin-block-start: calc(var(--bar) + 1rem); }

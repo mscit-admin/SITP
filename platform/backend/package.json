@@ -1,6 +1,6 @@
 {
   "name": "pmp-backend",
-  "version": "0.11.1",
+  "version": "0.12.0",
   "private": true,
   "description": "Software projects management platform: REST API (Node.js + Express + PostgreSQL)",
   "type": "module",
@@ -24,6 +24,7 @@
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.6",
     "helmet": "^9.0.0",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4"

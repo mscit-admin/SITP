@@ -5,7 +5,7 @@ import { logAuth, logger } from '../services/logs.js';
 import { HttpError, forbidden, stripBidi } from '../utils/http.js';
 
 // JSON only, 100 kB. Passwords are compared byte for byte, so they are the only text left untouched.
-const RAW = new Set(['password', 'current_password', 'new_password']);
+const RAW = new Set(['password', 'current_password', 'new_password', 'smtp_password']);
 const parser = express.json({ limit: '100kb', reviver: (k, v) => (typeof v === 'string' && !RAW.has(k) ? stripBidi(v) : v) });
 export function jsonBody(req, res, next) {
   const len = req.headers['content-length'];

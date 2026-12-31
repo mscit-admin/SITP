@@ -32,7 +32,7 @@ const tell = async (db, projectId, actorId, kind, items) => people(db, `INSERT I
     JOIN users u ON u.id = w.user_id AND u.is_active LEFT JOIN project_members m ON m.project_id = $1 AND m.user_id = w.user_id
   WHERE u.is_system_admin OR m.role = ANY($5) ORDER BY w.user_id, x.task
   ON CONFLICT (user_id, kind, entity_id) WHERE read_at IS NULL AND kind IN ('note', 'change') DO UPDATE
-    SET id = DEFAULT, times = n.times + 1, actor_id = EXCLUDED.actor_id, created_at = EXCLUDED.created_at,
+    SET id = DEFAULT, emailed_at = NULL, times = n.times + 1, actor_id = EXCLUDED.actor_id, created_at = EXCLUDED.created_at,
       detail = (SELECT jsonb_agg(DISTINCT f) FROM jsonb_array_elements(coalesce(n.detail, '[]') || coalesce(EXCLUDED.detail, '[]')) f)
   RETURNING user_id`, [projectId, kind, actorId, JSON.stringify(items), await rolesWith('task.view')]);
 

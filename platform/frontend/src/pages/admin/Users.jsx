@@ -15,9 +15,11 @@ export default function Users() {
 
 // Editing and resetting an account, for the list and for the user's own page. → { open, buttons(user), dialogs }
 function useAccount(reload) {
-  const { t } = useI18n(), { attempt } = useToast(), me = useSession().user;
+  const { t } = useI18n(), { attempt, show } = useToast(), me = useSession().user;
   const [form, setForm] = useState(null), [ask, setAsk] = useState(null), [password, setPassword] = useState(null);
+  const mail = useLoad(() => api.get('/me/email'), []).data?.enabled;
   const reset = async () => {
+    if (ask.kind === 'link') { await attempt(() => api.post(`/users/${ask.user.id}/send-link`), t('em_link_sent', { address: ask.user.email })); setAsk(null); return; }
     const r = await attempt(() => api.post(`/users/${ask.user.id}/${ask.kind === 'password' ? 'reset-password' : 'reset-2fa'}`));
     if (r?.temporary_password) setPassword({ name: ask.user.full_name, value: r.temporary_password });
     setAsk(null); reload();
@@ -26,10 +28,11 @@ function useAccount(reload) {
     open: setForm,
     buttons: u => <span className="row"><button className="btn small" onClick={() => setForm(u)}>{t('edit')}</button>
       {u.id !== me.id && <><button className="btn small" onClick={() => setAsk({ user: u, kind: 'password' })}>{t('reset_password')}</button>
+        {mail && u.email && u.is_active && <button className="btn small" onClick={() => setAsk({ user: u, kind: 'link' })}>{t(u.last_login_at ? 'em_send_link' : 'em_send_invite')}</button>}
         {u.totp_enabled && <button className="btn small" onClick={() => setAsk({ user: u, kind: '2fa' })}>{t('reset_2fa')}</button>}</>}</span>,
     dialogs: <>
-      {form && <UserForm user={form} onClose={() => setForm(null)} onSaved={r => { setForm(null); reload(); if (r.temporary_password) setPassword({ name: r.user.full_name, value: r.temporary_password }); }} />}
-      {ask && <Confirm title={t(ask.kind === 'password' ? 'reset_password' : 'reset_2fa')} note={t(ask.kind === 'password' ? 'reset_password_ask' : 'reset_2fa_ask', { name: ask.user.full_name })} action={t('confirm')} onClose={() => setAsk(null)} onConfirm={reset} />}
+      {form && <UserForm user={form} mail={mail} onClose={() => setForm(null)} onSaved={r => { setForm(null); reload(); if (r.temporary_password) setPassword({ name: r.user.full_name, value: r.temporary_password }); else if (r.link_sent) show(t('em_link_sent', { address: r.user.email })); else if (r.link_error) show(t('em_link_failed', { reason: t('err_' + r.link_error) }), true); }} />}
+      {ask && <Confirm title={t({ password: 'reset_password', '2fa': 'reset_2fa', link: ask.user.last_login_at ? 'em_send_link' : 'em_send_invite' }[ask.kind])} note={t({ password: 'reset_password_ask', '2fa': 'reset_2fa_ask', link: 'em_link_ask' }[ask.kind], { name: ask.user.full_name, address: ask.user.email })} action={t('confirm')} onClose={() => setAsk(null)} onConfirm={reset} />}
       {password && <Dialog title={t('temp_password')} onClose={() => setPassword(null)}><p>{t('temp_password_text', { name: password.name })}</p><Copyable text={password.value} />
         <div className="dialog-actions"><button className="btn primary" onClick={() => setPassword(null)}>{t('close')}</button></div></Dialog>}
     </>,
@@ -132,13 +135,13 @@ function AddProject({ user, projects, onAdded }) {
   );
 }
 
-function UserForm({ user, onClose, onSaved }) {
-  const { t } = useI18n();
+function UserForm({ user, mail, onClose, onSaved }) {
+  const { t } = useI18n(), [invite, setInvite] = useState(true), canInvite = !user.id && mail;
   const [f, set] = useState({ full_name: user.full_name ?? '', email: user.email ?? '', employee_no: user.employee_no ?? '', phone: user.phone ?? '', job_title: user.job_title ?? '', department: user.department ?? '', is_system_admin: !!user.is_system_admin, ...(user.id ? { is_active: user.is_active } : { username: '' }) });
   const on = k => v => set({ ...f, [k]: v });
   return (
     <Dialog title={user.id ? `${t('edit')}: ${user.full_name}` : t('new_user')} onClose={onClose}>
-      <Form onCancel={onClose} onSubmit={async () => onSaved(user.id ? await api.patch(`/users/${user.id}`, f) : await api.post('/users', f))}>
+      <Form onCancel={onClose} onSubmit={async () => onSaved(user.id ? await api.patch(`/users/${user.id}`, f) : await api.post('/users', { ...f, ...(canInvite && invite && f.email.trim() ? { send_link: true } : {}) }))}>
         <Input label={t('full_name')} required value={f.full_name} onChange={on('full_name')} />
         {!user.id && <Input label={t('username')} dir="ltr" autoCapitalize="none" required value={f.username} onChange={on('username')} />}
         <Input label={`${t('email')} (${t('optional')})`} type="email" dir="ltr" value={f.email} onChange={on('email')} />
@@ -149,6 +152,7 @@ function UserForm({ user, onClose, onSaved }) {
           <Input label={`${t('department')} (${t('optional')})`} maxLength={100} value={f.department} onChange={on('department')} />
         </div>
         <Check label={t('system_admin')} value={f.is_system_admin} onChange={on('is_system_admin')} />
+        {canInvite && <div><Check label={t('em_invite')} value={invite && !!f.email.trim()} disabled={!f.email.trim()} onChange={setInvite} /><p className="muted small">{t(f.email.trim() ? 'em_invite_d' : 'em_invite_needs')}</p></div>}
         {user.id && <Check label={t('active')} value={f.is_active} onChange={on('is_active')} />}
       </Form>
     </Dialog>

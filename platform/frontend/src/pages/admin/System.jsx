@@ -69,6 +69,10 @@ const BODY = {
     return <Facts rows={[[t('sys_last_run'), when(h.last_run_at)], [t('sys_last_ok'), when(h.last_ok_at)],
       h.outcome && [t('sys_result'), <>{t('sys_outcome_' + h.outcome)}{h.outcome === 'ok' && <div className="muted small">{t('sys_hourly_result', h)}</div>}</>]]} />;
   },
+  email: function Email({ last_ok_at, last_error_at, last_error }) {
+    const { t, time } = useI18n();
+    return <Facts rows={[[t('em_last_ok'), last_ok_at ? time(last_ok_at) : t('sys_none_yet')], last_error_at && [t('em_last_error'), <>{time(last_error_at)}<div className="muted small">{t('err_' + last_error)}</div></>]]} />;
+  },
   backups: function Backups({ last_at, size_bytes, command }) {
     const { t, time } = useI18n();
     return <>{last_at && <Facts rows={[[t('sys_last_backup'), time(last_at)], [t('sys_size'), <Bytes n={size_bytes} />]]} />}<p className="small">{t('sys_backup_command')}</p><Copyable text={command} /></>;

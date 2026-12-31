@@ -7,6 +7,7 @@ import { authLimiter } from '../middleware/common.js';
 import { decrypt, encrypt, recoveryCodes, recoveryHash } from '../services/crypto.js';
 import { clearFailures, isPaused, pausedError, registerFailure, serialize } from '../services/lockout.js';
 import { logAuth } from '../services/logs.js';
+import { dropLinks, linkOwner } from '../services/passwordlinks.js';
 import { checkPolicy, dummyHash, hashPassword, verifyPassword } from '../services/passwords.js';
 import { mfaRequired, passwordMin, policy } from '../services/policy.js';
 import { generateSecret, otpauthUri, verifyTotp } from '../services/totp.js';
@@ -198,10 +199,33 @@ r.post('/change-password', authLimiter, requireSession, async (req, res) => {
   const hash = await hashPassword(next);
   await tx(async db => {
     await db.query('UPDATE users SET password_hash=$2, must_change_password=false WHERE id=$1', [u.id, hash]);
+    await dropLinks(db, u.id);
     await revokeSessions(db, u.id, req.session.id);
     await logAuth(req, { db, user: u, event: 'password_changed', success: true });
   });
   res.json({ ok: true });
+});
+
+// The link of an invitation or of a new password (services/passwordlinks.js). It signs nobody in.
+r.post('/link', authLimiter, async (req, res) => {
+  const u = await linkOwner(req.body?.token);
+  res.json({ username: u.username, language: u.language, password_min: passwordMin(await policy(), u.is_system_admin) });
+});
+r.post('/link/password', authLimiter, async (req, res) => {
+  const next = typeof req.body?.new_password === 'string' ? req.body.new_password : '', u = await linkOwner(req.body?.token);
+  const reasons = checkPolicy(next, { username: u.username, min: passwordMin(await policy(), u.is_system_admin) });
+  if (reasons.length) throw bad('weak_password', { reasons });
+  if (await verifyPassword(next, u.password_hash)) throw bad('password_reused');
+  const hash = await hashPassword(next);
+  await tx(async db => {
+    await linkOwner(req.body.token, db, true);            // again, locked: a link works once
+    await db.query('UPDATE users SET password_hash=$2, must_change_password=false WHERE id=$1', [u.id, hash]);
+    await dropLinks(db, u.id);
+    await clearFailures(u.id, db);
+    await revokeSessions(db, u.id, '');
+    await logAuth(req, { db, user: u, event: 'password_set_by_link', success: true });
+  });
+  res.json({ ok: true, username: u.username });
 });
 
 r.put('/language', requireSession, async (req, res) => {

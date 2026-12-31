@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useI18n } from './i18n/index.jsx';
 import { useBranding } from './lib/branding.jsx';
 import { useSession } from './lib/session.jsx';
@@ -10,12 +10,14 @@ import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
 import Project from './pages/Project.jsx';
 import Projects from './pages/Projects.jsx';
+import SetPassword from './pages/SetPassword.jsx';
 import SignIn from './pages/SignIn.jsx';
 
 export default function App() {
   const { t, errText } = useI18n();
-  const s = useSession(), brand = useBranding();
+  const s = useSession(), brand = useBranding(), { pathname } = useLocation();
   if (s.stage === 'loading' || !brand.ready) return <p className="empty muted">{t('loading')}</p>;
+  if (pathname === '/set-password') return <SetPassword />;
   if (s.stage === 'error') return <div className="empty" role="alert"><p>{errText(s.error)}</p><button className="btn" onClick={s.refresh}>{t('retry')}</button></div>;
   if (s.stage !== 'done') return <SignIn />;
   if (s.user.must_change_password) {

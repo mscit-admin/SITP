@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { query } from '../db/pool.js';
 import { logger } from './logs.js';
+import { mailSettings, mailState } from './mailer.js';
 import { hourly } from './notifications.js';
 import { LIVE_TASKS } from './structure.js';
 
@@ -85,6 +86,10 @@ const PARTS = {
     return { ...flag(free / total >= LIMITS.free_memory_pct / 100, 'memory_low'), free_bytes: free, total_bytes: total, free_pct: pct(free, total), service_bytes: process.memoryUsage.rss() };
   },
   hourly: () => hourlyState(),
+  async email() {
+    const on = (await mailSettings()).enabled, { failing, ...seen } = await mailState();
+    return { ...(!on ? { state: 'info', code: 'email_off' } : flag(!failing, 'email_failing')), ...seen };
+  },
   backups: () => backupState(),
 };
 

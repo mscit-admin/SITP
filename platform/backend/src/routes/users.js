@@ -2,12 +2,14 @@
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
 import { requireAdmin, revokeSessions } from '../middleware/auth.js';
+import { authLimiter } from '../middleware/common.js';
 import { projectScope } from '../middleware/scope.js';
 import { temporaryPassword } from '../services/crypto.js';
 import { clearFailures } from '../services/lockout.js';
 import { audit, diff } from '../services/logs.js';
+import { assertCanSend, dropLinks, sendLink } from '../services/passwordlinks.js';
 import { hashPassword } from '../services/passwords.js';
-import { bad, bool, conflict, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
+import { HttpError, bad, bool, conflict, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
 import { addMember, removeMember, role, setRole } from './members.js';
 
 const users = Router();
@@ -69,8 +71,10 @@ users.delete('/:id/projects/:projectId', projectScope, async (req, res) => {
 });
 
 // The temporary password is shown once to the administrator; the user must change it at the first sign-in.
+// send_link: an email with a link to choose one instead. The account stays also when the email could not be sent.
 users.post('/', async (req, res) => {
-  const f = parse(req.body, { ...SPEC, username }, { required: ['username', 'full_name'] });
+  const { send_link: byEmail, ...f } = parse(req.body, { ...SPEC, username, send_link: bool }, { required: ['username', 'full_name'] });
+  const mail = byEmail && await assertCanSend({ email: f.email });
   const password = temporaryPassword(), hash = await hashPassword(password);
   const user = await tx(async db => {
     const cols = [...Object.keys(f), 'password_hash'];
@@ -79,7 +83,21 @@ users.post('/', async (req, res) => {
     await audit(db, req, { action: 'create', entity: 'user', entityId: row.id, label: row.username, after: f });
     return row;
   });
-  res.status(201).json({ user, temporary_password: password });
+  if (!mail) return res.status(201).json({ user, temporary_password: password });
+  const error = await sendLink(user, mail);
+  res.status(201).json({ user, link_sent: !error, link_error: error?.code ?? null });
+});
+
+// A link to choose a password, by email: the invitation again, or a new password. The current one works until then.
+users.post('/:id/send-link', authLimiter, async (req, res) => {
+  const userId = idParam(req.params.id);
+  if (userId === req.user.id) throw bad('use_profile');
+  const user = (await query(`SELECT ${PUBLIC} FROM users WHERE id = $1`, [userId])).rows[0];
+  if (!user) throw notFound('user_not_found');
+  const error = await sendLink(user, await assertCanSend(user));
+  if (error) throw new HttpError(422, error.code, { reply: error.reply });
+  await tx(db => audit(db, req, { action: 'send_link', entity: 'user', entityId: userId, label: user.username }));
+  res.json({ ok: true });
 });
 
 const lockUser = async (db, id) => {
@@ -102,6 +120,7 @@ users.patch('/:id', async (req, res) => {
     await db.query(`UPDATE users SET ${cols.map((c, i) => `${c} = $${i + 2}`).join(', ')} WHERE id = $1`, [userId, ...Object.values(change.after)]);
     // also when rights are given: the next sign-in applies the 2FA rule for administrators
     if (loses || change.after.is_system_admin) await revokeSessions(db, userId);
+    if (loses || 'email' in change.after) await dropLinks(db, userId);
     await audit(db, req, { action: 'update', entity: 'user', entityId: userId, label: u.username, ...change });
   });
   res.json({ ok: true });
@@ -115,6 +134,7 @@ users.post('/:id/reset-password', async (req, res) => {
     const { u } = await lockUser(db, userId);
     await db.query('UPDATE users SET password_hash = $2, must_change_password = true WHERE id = $1', [userId, hash]);
     await clearFailures(userId, db);
+    await dropLinks(db, userId);
     await revokeSessions(db, userId);
     await audit(db, req, { action: 'reset_password', entity: 'user', entityId: userId, label: u.username });
   });

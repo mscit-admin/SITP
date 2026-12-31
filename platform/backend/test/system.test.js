@@ -124,7 +124,7 @@ test('system status: administrators only, every part present, no secrets', async
   assert.equal((await t.client().get('/system')).status, 401);
   const r = await admin.get('/system'), { items } = r.data;
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(items), ['platform', 'service', 'node', 'postgres', 'migrations', 'database', 'counts', 'disk', 'memory', 'hourly', 'backups']);
+  assert.deepEqual(Object.keys(items), ['platform', 'service', 'node', 'postgres', 'migrations', 'database', 'counts', 'disk', 'memory', 'hourly', 'email', 'backups']);
   for (const [k, i] of Object.entries(items)) {
     assert.ok(['good', 'attention', 'unknown', 'info'].includes(i.state), k);
     assert.notEqual(i.code, 'read_failed', k);
@@ -183,7 +183,7 @@ test('screen texts: both languages have the same keys, and every code sent has a
   const m = await import('../../frontend/src/i18n/admin/system.js');
   assert.deepEqual(Object.keys(m.ar).sort(), Object.keys(m.en).sort());
   const read = f => fs.readFile(new URL('../src/' + f, import.meta.url), 'utf8');
-  const codes = [...(await read('services/system.js')).matchAll(/'((?:disk|memory|hourly|backup|restart|node|postgres|migrations|read)_[a-z_]+)'/g)].map(x => 'sys_c_' + x[1]);
+  const codes = [...(await read('services/system.js')).matchAll(/'((?:disk|memory|hourly|email|backup|restart|node|postgres|migrations|read)_[a-z_]+)'/g)].map(x => 'sys_c_' + x[1]);
   const errors = [...(await read('routes/announcements.js')).matchAll(/bad\('(announcement_\w+)'/g)].map(x => 'err_' + x[1]);
   assert.ok(codes.length > 14 && errors.length === 2);
   assert.deepEqual([...codes, ...errors].filter(k => !m.ar[k]), []);

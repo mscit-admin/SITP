@@ -5,6 +5,7 @@ import { pool } from './db/pool.js';
 import { cleanUploads } from './services/attachments.js';
 import { closeStreams } from './services/live.js';
 import { logger } from './services/logs.js';
+import { cleanMailLog, sendNews } from './services/mail.js';
 import { runHourly } from './services/notifications.js';
 import { dummyHash } from './services/passwords.js';
 
@@ -24,6 +25,10 @@ setInterval(daily, 3600_000).unref();
 const uploads = () => cleanUploads(pool).catch(e => logger.warn({ err: e.message }, 'cleanup of unfinished uploads failed'));
 uploads();
 setInterval(uploads, 3600_000).unref();
+
+// News by email, every minute. A round that is still going is not joined by another.
+setInterval(() => sendNews().catch(e => logger.error({ err: e.message }, 'sending email failed')), 60_000).unref();
+setInterval(cleanMailLog, 3600_000).unref();
 
 let stopping = false;
 for (const sig of ['SIGTERM', 'SIGINT']) {

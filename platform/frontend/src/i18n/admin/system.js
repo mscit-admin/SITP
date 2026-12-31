@@ -29,6 +29,7 @@ export const ar = {
   sys_c_disk_low: 'المساحة المتاحة قليلة. احذف ملفات غير لازمة أو كبّر القرص.', sys_c_memory_low: 'الذاكرة المتاحة قليلة.',
   sys_c_hourly_failed: 'فشل آخر تشغيل. السبب في سجل الخدمة على الخادم.', sys_c_hourly_old: 'لم تنجح المهمة منذ أكثر من ساعتين.', sys_c_hourly_not_yet: 'لم ينتهِ أول تشغيل بعد. حدّث الصفحة بعد قليل.', sys_c_hourly_skipped: 'لم تنجح المهمة في هذه الخدمة بعد.',
   sys_c_backup_unreadable: 'لا يمكن التحقق من النسخ من هنا: المجلد مغلق أمام الخدمة عمدًا، لأن النسخ تحتوي كل البيانات. تحقّق منها على الخادم.', sys_c_backup_no_folder: 'مجلد النسخ الموثّق غير موجود على هذا الخادم. إن كنت تحفظ النسخ في مكان آخر فلا يمكن رؤيتها من هنا.', sys_c_backup_none: 'لا توجد نسخة في المجلد الموثّق.', sys_c_backup_old: 'أحدث نسخة قديمة.',
+  sys_email: 'البريد', sys_email_rule: 'يحتاج انتباهًا إذا فشلت آخر محاولة إرسال.', sys_c_email_off: 'إرسال البريد غير مفعّل.', sys_c_email_failing: 'آخر محاولة إرسال لم تنجح. راجع صفحة البريد.',
 };
 export const en = {
   ann_new: 'New announcement', ann_edit: 'Edit announcement', ann_none: 'No announcements', ann_zone: 'All times on this page are in the organisation’s time zone ({zone}), even if your device uses another one.',
@@ -58,4 +59,5 @@ export const en = {
   sys_c_disk_low: 'Little space is left. Remove files that are not needed, or enlarge the disk.', sys_c_memory_low: 'Little memory is available.',
   sys_c_hourly_failed: 'The last run failed. The reason is in the service log on the server.', sys_c_hourly_old: 'The job has not succeeded for more than two hours.', sys_c_hourly_not_yet: 'The first run has not finished yet. Refresh in a moment.', sys_c_hourly_skipped: 'The job has not succeeded in this service yet.',
   sys_c_backup_unreadable: 'Backups cannot be checked from here: the folder is closed to the service on purpose, because backups contain all the data. Check them on the server.', sys_c_backup_no_folder: 'The documented backup folder does not exist on this server. If you keep backups elsewhere, they cannot be seen from here.', sys_c_backup_none: 'There is no backup in the documented folder.', sys_c_backup_old: 'The latest backup is old.',
+  sys_email: 'Email', sys_email_rule: 'Needs attention when the last attempt to send failed.', sys_c_email_off: 'Sending email is turned off.', sys_c_email_failing: 'The last attempt to send failed. See the Email page.',
 };

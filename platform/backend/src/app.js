@@ -13,6 +13,7 @@ import branding from './routes/branding.js';
 import calendar from './routes/calendar.js';
 import chat from './routes/chat.js';
 import chatAdmin from './routes/chatadmin.js';
+import email from './routes/email.js';
 import me from './routes/me.js';
 import permissions from './routes/permissions.js';
 import projects from './routes/projects.js';
@@ -51,6 +52,7 @@ export function createApp() {
   api.use('/audit', auditRoutes);
   api.use('/permissions', permissions);
   api.use('/security', security);
+  api.use('/email', email);
   api.use('/system', system);
   api.use('/announcements', announcements);
   api.use(() => { throw notFound(); });
