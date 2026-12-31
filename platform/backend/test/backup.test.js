@@ -109,6 +109,7 @@ test('restore: from the page to the next start; everything is as it was, and wha
   const { name } = (await admin.post('/backups')).data;
   await settled();
   await admin.post('/projects', { code: 'NEW', name_ar: 'جديد', name_en: 'New' });
+  delete process.env.INVOCATION_ID;                                                          // the tests may run inside a service themselves
   assert.equal((await admin.post(`/backups/${name}/restore`, cp)).data.error, 'restore_needs_service');
   process.env.INVOCATION_ID = 'test';
   let restarted = 0;
