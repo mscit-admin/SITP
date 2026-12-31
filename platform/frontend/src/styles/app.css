@@ -118,6 +118,11 @@ h2 > span > small { font-weight: 400; font-size: .86rem; }
 .g-stone { inline-size: 16px; block-size: 16px; transform: rotate(45deg); background: var(--accent); border-radius: 2px; } .g-stone.done { background: var(--good); } .g-stone.overdue { background: var(--bad); }
 .dep { fill: none; stroke: #7c7c7c; stroke-width: 1.5; } .dep.conflict { stroke: var(--bad); stroke-dasharray: 4 3; } marker path.tip { position: static; fill: #7c7c7c; } marker path.tip-bad { fill: var(--bad); }
 .g-tip { z-index: 2; inline-size: 260px; display: grid; gap: .1rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); padding: .5rem .7rem; font-size: .9rem; pointer-events: none; } .g-note { margin-block-start: .6rem; }
+/* critical path: a dark ring, a thick arrow and a bold name; the colours of the schedule stay as they are */
+.path .g-bar.critical { box-shadow: inset 0 0 0 1px var(--c), 0 0 0 1.5px #fff, 0 0 0 3.5px var(--text); } .path .g-bar:not(.critical, :hover, :focus-visible), .path .dep:not(.critical) { opacity: .4; }
+.path .g-name.critical { font-weight: 700; } .path .g-name:not(.critical, .h) .t-title { color: var(--muted); font-weight: 400; } .path .g-bar.critical:focus-visible { outline-offset: 5px; }
+.dep.critical { stroke-width: 2.5; } .dep.critical:not(.conflict) { stroke: var(--text); } marker path.tip-critical { fill: var(--text); }
+.g.critical { --c: #fff; box-shadow: 0 0 0 2px var(--text); margin-inline: 2px; } .g-path { margin-block-end: .6rem; }
 @media (max-width: 760px) {
   .overview { grid-template-columns: 1fr; } .components li { grid-template-columns: 1fr auto; } .components .c-name { grid-column: 1 / -1; } 
   .g-names { inline-size: 8.5rem; } .board { grid-template-columns: repeat(var(--n), 80vw); }
