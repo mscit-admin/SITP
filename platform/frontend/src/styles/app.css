@@ -9,8 +9,8 @@
 }
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 90%; }                                 /* a dense page, that still follows the text size of the browser */
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.55 'Inter Variable', 'IBM Plex Sans Arabic', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-h1 { font-size: 1.35rem; line-height: 1.4; font-weight: 600; margin: 0; } h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 .6rem; } h3 { font-weight: 600; } p { margin: 0 0 .75rem; } strong { font-weight: 600; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 1rem/1.55 'Cairo Variable', system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+h1 { font-size: 1.35rem; line-height: 1.4; font-weight: 700; margin: 0; } h2 { font-size: 1.05rem; font-weight: 700; margin: 0 0 .6rem; } h3 { font-weight: 700; } p { margin: 0 0 .75rem; } strong { font-weight: 700; }
 ul { list-style: none; margin: 0; padding: 0; } a { color: var(--accent-ink); text-decoration-color: var(--edge); text-underline-offset: 3px; } a:hover { text-decoration-color: currentColor; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

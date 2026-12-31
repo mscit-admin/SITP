@@ -2,6 +2,12 @@
 
 الصيغة: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)، والأرقام: [SemVer](https://semver.org).
 
+## [0.11.1] — 2026-12-31
+
+### Changed
+
+- خط الواجهة Cairo للعربية والإنجليزية.
+
 ## [0.11.0] — 2026-12-31
 
 ### Changed
