@@ -5,12 +5,13 @@ import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { personFinder } from '../../lib/people.js';
 import { useSession } from '../../lib/session.jsx';
+import ImportUsers from './ImportUsers.jsx';
 import '../../styles/admin-users.css';
 
 const ROLES = ['manager', 'member', 'observer', 'client'];
 
 export default function Users() {
-  return <Routes><Route index element={<List />} /><Route path=":id" element={<User />} /><Route path="*" element={<Navigate to="/admin/users" replace />} /></Routes>;
+  return <Routes><Route index element={<List />} /><Route path="import" element={<ImportUsers />} /><Route path=":id" element={<User />} /><Route path="*" element={<Navigate to="/admin/users" replace />} /></Routes>;
 }
 
 // Editing and resetting an account, for the list and for the user's own page. → { open, buttons(user), dialogs }
@@ -52,7 +53,7 @@ function List() {
     && (!admins || u.is_system_admin) && (!no2fa || !u.totp_enabled);
   return (
     <>
-      <div className="head"><h1>{t('users')}</h1><button className="btn primary" onClick={() => account.open({})}>{t('new_user')}</button></div>
+      <div className="head"><h1>{t('users')}</h1><Link className="btn" to="/admin/users/import">{t('im_open')}</Link><button className="btn primary" onClick={() => account.open({})}>{t('new_user')}</button></div>
       <div className="toolbar">
         <input type="search" className="user-search" aria-label={t('search_users')} placeholder={t('search_users')} value={q} onChange={e => setQ(e.target.value)} />
         <Filter label={t('account_state')} value={active} onChange={setActive} options={[['active', t('active')], ['disabled', t('disabled')]]} />

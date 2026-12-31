@@ -11,3 +11,9 @@
   .users .row { flex-wrap: nowrap; } .users .row .btn { white-space: nowrap; } .memberships th, .memberships td { padding: .5rem .35rem; white-space: normal; } .memberships select { padding-inline: .3rem; max-inline-size: 6.8rem; }
   .perms { font-size: .9rem; } .perms th, .perms td { padding: .5rem .2rem; } .perms td, .perms thead th + th { inline-size: 3.6rem; white-space: normal; } .perms th[scope=row] .muted { display: none; }
 }
+/* import from a file */
+.im-rows { max-block-size: 60vh; overflow: auto; margin-block-end: 1rem; } .im-rows thead th { position: sticky; inset-block-start: 0; z-index: 1; }
+.im-problems { color: var(--bad); min-inline-size: 12rem; } .im-count { margin-block-start: .5rem; }
+.im-rows td:nth-child(2) { min-inline-size: 9rem; overflow-wrap: anywhere; }
+.head a.btn, .im-end a.btn { text-decoration: none; }
+@media (max-width: 560px) { .im-rows th, .im-rows td { padding-inline: .4rem; } .im-rows td:nth-child(2) { min-inline-size: 6.5rem; } .im-problems { min-inline-size: 11rem; } }
