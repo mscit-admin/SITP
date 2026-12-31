@@ -47,6 +47,8 @@ export function AuditList({ url, showProject = false, empty }) {
     if (k === 'review_status') return t('review_' + v);
     if (k === 'mfa_mode') return word('sec_mfa_', v);
     if (k === 'kind') return word('ann_', v);
+    if (['priority', 'type'].includes(k)) return word(k + '_', v);
+    if (k === 'label_color') return word('color_', v);
     if (typeof v === 'object') return Object.values(v).map(x => (x && typeof x === 'object' ? JSON.stringify(x) : x)).join('، ') || '—';
     return String(v);
   };
