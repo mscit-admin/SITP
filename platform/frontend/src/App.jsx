@@ -54,7 +54,7 @@ export default function App() {
         <nav aria-label={t('main_menu')}>
           <NavLink to="/projects">{t('projects')}</NavLink>
           <NavLink to="/my-tasks">{t('my_tasks')}</NavLink>
-          <NavLink to="/chat">{t('chat')}<ChatBadge /></NavLink>
+          <ChatBadge />
           {s.user.is_system_admin && <NavLink to="/admin">{t('administration')}</NavLink>}
         </nav>
         <div className="top-end">

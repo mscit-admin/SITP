@@ -2,7 +2,8 @@
 // A direct thread is open to its two people and nobody else: there is no way around openThread, for administrators either.
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
-import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listThreads, markRead, messageText, openThread, page, rolesWith, setMuted, startThread, totalUnread } from '../services/chat.js';
+import { rolesWith } from '../services/access.js';
+import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listThreads, markRead, messageText, openThread, page, setMuted, startThread, takesPart, totalUnread } from '../services/chat.js';
 import { signal } from '../services/live.js';
 import { bool, id, idParam, parse, str } from '../utils/http.js';
 
@@ -59,7 +60,7 @@ r.get('/', async (req, res) => {
   const [projects, threads] = await Promise.all([listChannels(req.user), listThreads(req.user)]);
   res.json({ projects, threads });
 });
-r.get('/unread', async (req, res) => res.json({ unread: await totalUnread(req.user) }));
+r.get('/unread', async (req, res) => res.json({ unread: await totalUnread(req.user), open: await takesPart(req.user.id) }));       // open: whether the page has a use for them
 r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''))));
 r.post('/threads', async (req, res) => {
   const b = parse(req.body, { user_id: id }, { required: ['user_id'] });

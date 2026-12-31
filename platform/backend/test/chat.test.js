@@ -141,15 +141,20 @@ test('an archived project: channels and direct threads are read, not written', a
 });
 
 test('direct messages: whom one may write to, and that the list shows nobody else', async () => {
-  // root is an administrator: open to everybody
+  // root is an administrator: open to everybody who takes part in conversations, which a client does not
   assert.deepEqual((await contacts(c.ali)).sort(), ['mgr', 'obs', 'root', 'sami']);
-  assert.deepEqual(await contacts(c.cust), ['root']);
+  assert.deepEqual(await contacts(c.cust), []);
+  assert.ok(!(await contacts(admin)).includes('cust'));
+  assert.deepEqual([ok(await c.cust.get('/chat/unread')), ok(await c.ali.get('/chat/unread')).open], [{ unread: 0, open: false }, true]);
+  await err(c.cust.post('/chat/threads', { user_id: id.root }), 404, 'user_not_found');
+  await err(admin.post('/chat/threads', { user_id: id.cust }), 404, 'user_not_found');
   assert.deepEqual(ok(await c.ali.get('/chat/people?q=SAM')).people, [{ id: id.sami, username: 'sami', full_name: 'sami name' }]);
   for (const q of ['out', 'cust', '%', '_']) assert.deepEqual(ok(await c.ali.get('/chat/people?q=' + encodeURIComponent(q))).people, []);
   const none = await c.ali.post('/chat/threads', { user_id: 999999 });
   for (const who of ['out', 'cust', 'gone', 'ali']) assert.deepEqual((({ status, data }) => ({ status, data }))(await c.ali.post('/chat/threads', { user_id: id[who] })), { status: none.status, data: none.data });
   assert.deepEqual([none.status, none.data], [404, { error: 'user_not_found' }]);
-  await say(c.cust, await thread(c.cust, 'root'), 'help');
+  assert.ok((await contacts(admin)).includes('late'), 'in no project yet');
+  await say(c.obs, await thread(c.obs, 'root'), 'help');
   const rows = await db('SELECT user_a, user_b FROM direct_threads');
   assert.ok(rows.every(r => r.user_a < r.user_b));
 });
@@ -298,7 +303,7 @@ test('quote, edit and delete; a manager deletes others\' messages, audited witho
   ok(await c.mgr.del(`${A.ch}/messages/${m.id}`));                      // again: nothing more happens
   await err(c.ali.patch(`${A.ch}/messages/${m.id}`, { text: 'back' }), 409, 'message_deleted');
   assert.deepEqual(ok(await c.obs.get(`${A.ch}/messages/${q.id}`)).reply, { id: m.id, full_name: 'ali name', text: '', deleted: true });
-  assert.deepEqual((await rows()).slice(n), [{ username: 'mgr', action: 'remove', entity_id: m.id, label: 'general', old_value: { author: 'ali name' }, new_value: null }]);
+  assert.deepEqual((await rows()).slice(n), [{ username: 'mgr', action: 'remove', entity_id: m.id, label: 'عام', old_value: { author: 'ali name' }, new_value: null }]);
   ok(await c.sami.del(`${A.ch}/messages/${q.id}`));                      // one's own: not in the trail
   assert.equal((await rows()).length, n + 1);
   assert.equal((await db(`SELECT count(*)::int AS n FROM audit_log a WHERE a::text LIKE '%plan-99%'`))[0].n, 0);

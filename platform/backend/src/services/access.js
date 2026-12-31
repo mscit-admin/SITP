@@ -32,3 +32,10 @@ export async function permissionsOf(role) {
   const has = p => (cell(role, p) in DEFAULTS ? set[cell(role, p)] === true : byDefault(role, p)) && (!NEEDS[p] || has(NEEDS[p]));
   return PERMISSIONS.filter(has);
 }
+
+// The roles that have it now, for a query about many people at once. System administrators have every permission besides.
+export async function rolesWith(permission) {
+  const out = [];
+  for (const r of ROLES) if ((await permissionsOf(r)).includes(permission)) out.push(r);
+  return out;
+}

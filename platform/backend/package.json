@@ -1,6 +1,6 @@
 {
   "name": "pmp-backend",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "private": true,
   "description": "Software projects management platform: REST API (Node.js + Express + PostgreSQL)",
   "type": "module",

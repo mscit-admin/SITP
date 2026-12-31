@@ -5,19 +5,13 @@
 //   is not a member starts when they first open or mute the channel: before that it does not count for them.
 import { query, tx } from '../db/pool.js';
 import { bad, conflict, forbidden, notFound, text } from '../utils/http.js';
-import { permissionsOf, ROLES } from './access.js';
+import { rolesWith } from './access.js';
 import { audit } from './logs.js';
 import { mentionedNames, mentionedUsers } from './mentions.js';
 
 const PAGE = 50, CATCH_UP = 200, MAX_ID = 2147483647;
 export const COUNT_MAX = 100;                            // an unread count stops here; the screen shows 99+
 const one = async (db, sql, p) => (await db.query(sql, p)).rows[0];
-
-export async function rolesWith(permission) {
-  const out = [];
-  for (const r of ROLES) if ((await permissionsOf(r)).includes(permission)) out.push(r);
-  return out;
-}
 
 // ---- text and names ----
 // PostgreSQL stores no NUL character
@@ -83,9 +77,14 @@ const READERS = `FROM users u LEFT JOIN project_members m ON m.user_id = u.id AN
   WHERE u.is_active AND (u.is_system_admin OR m.role = ANY($2))`;
 export const channelPeople = async projectId => (await query(`SELECT u.username, u.full_name ${READERS} ORDER BY u.full_name, u.id`, [projectId, await rolesWith('chat.use')])).rows;
 
-// The one rule for direct messages: `me` ($1) and u are active, and one of them is a system administrator or they share a
-// project that is not archived, in which both have chat.use ($2: the roles that have it).
-const MAY_TALK = `me.is_active AND u.is_active AND (me.is_system_admin OR u.is_system_admin OR EXISTS (
+// Conversations are closed to people who are in projects only in a role without chat.use, as clients are ($2: the roles that
+// have it). Someone in no project yet can hear from an administrator.
+const TAKES_PART = u => `(${u}.is_system_admin OR EXISTS (SELECT 1 FROM project_members k WHERE k.user_id = ${u}.id AND k.role = ANY($2))
+  OR NOT EXISTS (SELECT 1 FROM project_members k WHERE k.user_id = ${u}.id))`;
+export const takesPart = async userId => (await one({ query }, `SELECT ${TAKES_PART('u')} AS ok FROM users u WHERE u.id = $1`, [userId, await rolesWith('chat.use')])).ok;
+// The one rule for direct messages: `me` ($1) and u are active and take part in conversations, and one of them is a system
+// administrator or they share a project that is not archived, in which both have chat.use.
+const MAY_TALK = `me.is_active AND u.is_active AND ${TAKES_PART('me')} AND ${TAKES_PART('u')} AND (me.is_system_admin OR u.is_system_admin OR EXISTS (
   SELECT 1 FROM project_members a JOIN project_members b ON b.project_id = a.project_id JOIN projects p ON p.id = a.project_id
   WHERE a.user_id = me.id AND b.user_id = u.id AND a.role = ANY($2) AND b.role = ANY($2) AND p.status <> 'archived'))`;
 export async function contacts(user, search) {
@@ -213,7 +212,7 @@ export async function deleteMessage(db, req, conv, id) {
   await db.query(`UPDATE messages x SET text = '', deleted_at = clock_timestamp() WHERE ${inConv(conv)} AND x.id = $3`, [conv.projectId, conv.id, id]);
   const gone = conv.projectId ? (await db.query(`DELETE FROM notifications WHERE project_id = $1 AND kind = 'chat_mention' AND entity_id = $2 AND read_at IS NULL RETURNING user_id`, [conv.projectId, id])).rows.map(r => r.user_id) : [];
   const message = await getMessage(db, conv, id);
-  if (!own) await audit(db, req, { projectId: conv.projectId, action: 'remove', entity: 'message', entityId: id, label: conv.name, before: { author: message.full_name } });
+  if (!own) await audit(db, req, { projectId: conv.projectId, action: 'remove', entity: 'message', entityId: id, label: conv.show.is_general ? 'عام' : conv.name, before: { author: message.full_name } });
   return { changed: true, message, mentioned: gone };
 }
 

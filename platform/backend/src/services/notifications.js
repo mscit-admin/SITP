@@ -1,18 +1,12 @@
 // In-app notifications. What a row says is read when it is shown, through the reader's CURRENT access: a person who
 // left the project shows nothing, nor does a date or an assignment of an archived item.
 import { query, tx } from '../db/pool.js';
-import { permissionsOf, ROLES } from './access.js';
+import { rolesWith } from './access.js';
 import { loadCalendar, today } from './calendar.js';
 import { TASK_LABELS } from './labels.js';
 import { signal } from './live.js';
 import { milestoneSchedule, SOON, taskSchedule } from './schedule.js';
 import { LIVE_TASKS, trees } from './structure.js';
-
-export async function rolesWith(permission) {
-  const out = [];
-  for (const r of ROLES) if ((await permissionsOf(r)).includes(permission)) out.push(r);
-  return out;
-}
 
 // $1 the reader, $2 and $3 the roles that see tasks and that take part in conversations. Notes and changes of an archived
 // task stay, because its page does, and the archiving itself is one of them.

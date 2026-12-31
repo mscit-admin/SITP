@@ -1,9 +1,9 @@
 // Who follows a task, and the news they get about it. News is written in the transaction of the change and signalled after
 // it; it goes only to people who may see tasks now, and never to the person who made the change.
 import { projectTx } from '../middleware/scope.js';
+import { rolesWith } from './access.js';
 import { signal } from './live.js';
 import { mentionedUsers } from './mentions.js';
-import { rolesWith } from './notifications.js';
 
 const FIELDS = ['percent', 'test_status', 'review_status', 'assignee_id', 'planned_start', 'planned_due', 'priority'];     // what followers hear about
 const people = async (db, sql, params) => (await db.query(sql, params)).rows.map(r => r.user_id);
