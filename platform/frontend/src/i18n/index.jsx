@@ -7,6 +7,7 @@ import * as adminBranding from './admin/branding.js';
 import * as adminEmail from './admin/email.js';
 import * as adminForgot from './admin/forgot.js';
 import * as adminImport from './admin/import.js';
+import * as adminOffsite from './admin/offsite.js';
 import * as adminSecurity from './admin/security.js';
 import * as adminShell from './admin/shell.js';
 import * as adminSystem from './admin/system.js';
@@ -20,7 +21,7 @@ import * as taskDetail from './task/detail.js';
 import * as taskFields from './task/fields.js';
 import * as taskFiles from './task/files.js';
 
-const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, talkChat, talkWatch, taskCritical, adminImport];
+const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, talkChat, talkWatch, taskCritical, adminImport, adminOffsite];
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 export const builtIn = (lang, key = 'app') => messages[lang][key];        // before the changes of the branding page

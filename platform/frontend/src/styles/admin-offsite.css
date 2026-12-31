@@ -1,0 +1,3 @@
+.of-card { margin-block-start: 1rem; } .of-steps { display: grid; gap: 1.5rem; margin-block: 1rem; } .of-steps > div { min-inline-size: 0; max-inline-size: 48rem; } .of-steps h3 { margin-block: 0 .4rem; font-size: 1rem; } .of-card details { margin-block: .5rem 1rem; }
+.of-steps .copyable, .of-card dialog .copyable { font-size: .85rem; } .of-card .copyable { margin-block-end: .6rem; } .of-card .copyable code { min-inline-size: 0; overflow-wrap: anywhere; } .of-print, .of-name { overflow-wrap: anywhere; }
+.of-commands { margin-block-end: .8rem; } .of-commands pre { margin: 0 0 .5rem; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: 6px; font-size: .8rem; line-height: 1.6; overflow-x: auto; max-block-size: 20rem; }

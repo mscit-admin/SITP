@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
 import { hourText } from './Email.jsx';
+import Offsite from './Offsite.jsx';
 import { Bytes } from './System.jsx';
 import '../../styles/admin-backups.css';
 
@@ -14,6 +15,8 @@ export default function Backups() {
   const { t, time } = useI18n(), { attempt } = useToast(), state = useLoad(() => api.get('/backups'), []), d = state.data;
   const [ask, setAsk] = useState(null), [keys, setKeys] = useState(null), [away, setAway] = useState(null);        // ask: { kind, file? }
   useEffect(() => { if (!d?.running) return; const id = setInterval(state.reload, 1500); return () => clearInterval(id); }, [d?.running, state.reload]);
+  const copying = !!d?.offsite?.running;                  // may take hours on a slow line
+  useEffect(() => { if (!copying) return; const id = setInterval(state.reload, 4000); return () => clearInterval(id); }, [copying, state.reload]);
   if (away) return <Restoring name={away} onBack={() => { setAway(null); state.reload(); }} />;
   const close = () => setAsk(null), make = async () => { await attempt(() => api.post('/backups'), null); state.reload(); };
   return (
@@ -23,11 +26,12 @@ export default function Backups() {
         {d.last_restore && Date.now() - new Date(d.last_restore.at) < 7 * DAY && <LastRestore r={d.last_restore} />}
         {!d.key ? <section className="card narrow bk-card"><h2>{t('bk_start')}</h2><p>{t('bk_start_d')}</p><p className="muted">{t('bk_key_d')}</p><button className="btn primary" onClick={() => setAsk({ kind: 'key' })}>{t('bk_key_make')}</button></section> : <>
           {d.state.error && <p className="notice bad" role="alert">{t('bk_failed', { time: time(d.state.error_at) })} {t('err_' + d.state.error)}</p>}
-          {d.files.length > 0 && !(Date.now() - new Date(d.state.downloaded_at ?? 0) < d.limits.off_server_days * DAY) && <p className="notice">{t(d.state.downloaded_at ? 'bk_old_copy' : 'bk_no_copy')}</p>}
+          {d.files.length > 0 && !d.offsite.healthy && (d.state.downloaded_at || !d.offsite.last_copy_at) && !(Date.now() - new Date(d.state.downloaded_at ?? 0) < d.limits.off_server_days * DAY) && <p className="notice">{t(d.state.downloaded_at ? 'bk_old_copy' : 'bk_no_copy')}</p>}
           <Files d={d} onRestore={file => setAsk({ kind: 'restore', file })} onRemove={file => setAsk({ kind: 'remove', file })} onDownload={() => setTimeout(state.reload, 2000)} />
           <div className="two-col"><Plan key={JSON.stringify(d.settings)} d={d} onSaved={state.reload} />
             <section className="card"><h2>{t('bk_key')}</h2><p>{t('bk_key_on', { time: time(d.key.at) })}</p><p className="muted">{t('bk_key_lost')}</p>
               <div className="row"><button className="btn" onClick={() => setAsk({ kind: 'show' })}>{t('bk_key_show')}</button><button className="btn" onClick={() => setAsk({ kind: 'key' })}>{t('bk_key_new')}</button></div></section></div>
+          <Offsite d={d.offsite} limits={d.limits} reload={state.reload} />
         </>}
       </>}</Loaded>
       {ask?.kind === 'key' && <NewKey again={!!d.key} onClose={() => { close(); state.reload(); }} />}
@@ -55,9 +59,9 @@ function Files({ d, onRestore, onRemove, onDownload }) {
   if (!d.files.length) return <p className="empty muted">{t(d.running ? 'bk_first' : 'bk_none')}</p>;
   return (
     <section className="block"><div className="table-wrap"><table>
-      <thead><tr><th>{t('bk_when')}</th><th>{t('bk_kind')}</th><th>{t('bk_size')}</th><th>{t('actions')}</th></tr></thead>
+      <thead><tr><th>{t('bk_when')}</th><th>{t('bk_kind')}</th><th>{t('bk_size')}</th>{d.offsite.settings.offsite_enabled && <th>{t('of_there')}</th>}<th>{t('actions')}</th></tr></thead>
       <tbody>{d.files.map(f => <tr key={f.name}><td className="nowrap"><strong>{time(f.at)}</strong><div className="muted small">{t('bk_version', { v: f.version })}</div></td>
-        <td><Tag kind={f.kind === 'before-restore' ? 'warn' : ''}>{t('bk_k_' + f.kind.replace('-', '_'))}</Tag>{!f.readable && <div className="muted small">{t('err_backup_wrong_key')}</div>}</td><td className="nowrap"><Bytes n={f.size} /></td>
+        <td><Tag kind={f.kind === 'before-restore' ? 'warn' : ''}>{t('bk_k_' + f.kind.replace('-', '_'))}</Tag>{!f.readable && <div className="muted small">{t('err_backup_wrong_key')}</div>}</td><td className="nowrap"><Bytes n={f.size} /></td>{d.offsite.settings.offsite_enabled && <td><Tag kind={f.copied ? 'good' : ''}>{t(f.copied ? 'of_copied' : 'of_not_copied')}</Tag></td>}
         <td><span className="row"><a className="btn small" href={'/api/backups/' + f.name} download onClick={onDownload}>{t('bk_download')}</a>
           {f.readable && <button className="btn small" disabled={!!d.running} onClick={() => onRestore(f)}>{t('bk_restore')}</button>}<button className="btn small" disabled={!!d.running} onClick={() => onRemove(f)}>{t('bk_remove')}</button></span></td></tr>)}</tbody>
     </table></div><p className="muted small perm-note">{t('bk_files_d')}</p></section>

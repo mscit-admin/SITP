@@ -6,6 +6,7 @@ import { pipeline } from 'node:stream/promises';
 import { tx } from '../db/pool.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/common.js';
+import { copyNow, offsiteStatus } from '../services/offsite.js';
 import { BackupError, DEFAULTS, KEY, LIMITS, askRestore, backupName, backupNow, backupSettings, filePath, folder, lastRestore, listBackups, newKey, noteState, openKey, readState, running, sealKey } from '../services/backup.js';
 import { keyId, readInfo, readKey } from '../services/backupfile.js';
 import { serialize } from '../services/lockout.js';
@@ -13,6 +14,7 @@ import { audit, logger } from '../services/logs.js';
 import { saveSettings } from '../services/settings.js';
 import { HttpError, bad, bool, conflict, integer, notFound, parse } from '../utils/http.js';
 import { reauth } from './auth.js';
+import offsite from './offsite.js';
 
 const r = Router();
 r.use(requireAdmin);
@@ -27,10 +29,10 @@ const save = (req, f) => serialize('backup-settings', () => saveSettings(req, KE
   forAudit: c => Object.fromEntries(Object.entries(c).map(([side, o]) => [side, o.keys ? { ...o, keys: o.keys.map(k => k.id).join(', ') } : o])) }));
 
 r.get('/', async (req, res) => {
-  const { keys, ...settings } = await backupSettings(), active = keys.at(-1);
+  const { keys, daily, hour, keep } = await backupSettings(), active = keys.at(-1);
   if (!req.backups) return res.json({ ready: false });
-  const files = await listBackups(), known = new Set(keys.map(k => k.id));
-  res.json({ ready: true, settings, limits: LIMITS, key: active ? { id: active.id, at: active.at } : null, files: files.map(({ key, ...f }) => ({ ...f, readable: known.has(key) })),
+  const files = await listBackups(), known = new Set(keys.map(k => k.id)), { names, ...copies } = await offsiteStatus(), there = new Set(names);
+  res.json({ ready: true, settings: { daily, hour, keep }, offsite: copies, limits: LIMITS, key: active ? { id: active.id, at: active.at } : null, files: files.map(({ key, ...f }) => ({ ...f, readable: known.has(key), copied: there.has(f.name) })),
     running: running(), state: await readState(), last_restore: await lastRestore() });
 });
 r.patch('/', async (req, res) => {
@@ -68,9 +70,10 @@ r.post('/', async (req, res) => {
   if (!(await backupSettings()).keys.length) throw conflict('backup_no_key');
   const name = backupName('manual');
   await record(req, 'create', 'backup', name);
-  backupNow('manual', name).catch(() => {});              // noted by backupNow
+  backupNow('manual', name).then(() => copyNow(), () => {});   // a failure is noted by backupNow
   res.status(202).json({ name });
 });
+r.use('/offsite', offsite);
 r.get('/:name', async (req, res) => {
   const { name } = req.params, file = await existing(name), { size } = await fs.stat(file);
   if (req.method === 'HEAD') return res.end();

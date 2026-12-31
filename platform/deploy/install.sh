@@ -294,7 +294,7 @@ yes_no 'أبدأ التنصيب بهذه الإعدادات؟' 'Install with the
 export DEBIAN_FRONTEND=noninteractive
 step 'تثبيت البرامج المطلوبة' 'Installing the required programs'
 run apt-get update
-run apt-get install -y curl git openssl postgresql nginx
+run apt-get install -y curl git openssl openssh-client postgresql nginx
 if ! node_ok; then
   step 'تثبيت Node.js 22' 'Installing Node.js 22'
   curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/pmp-nodesource.sh 2>>"$LOG"

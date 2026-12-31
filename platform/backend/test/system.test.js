@@ -123,7 +123,7 @@ test('system status: administrators only, every part present, no secrets', async
   assert.equal((await t.client().get('/system')).status, 401);
   const r = await admin.get('/system'), { items } = r.data;
   assert.equal(r.status, 200);
-  assert.deepEqual(Object.keys(items), ['platform', 'service', 'node', 'postgres', 'migrations', 'database', 'counts', 'disk', 'memory', 'hourly', 'email', 'backups']);
+  assert.deepEqual(Object.keys(items), ['platform', 'service', 'node', 'postgres', 'migrations', 'database', 'counts', 'disk', 'memory', 'hourly', 'email', 'backups', 'offsite']);
   for (const [k, i] of Object.entries(items)) {
     assert.ok(['good', 'attention', 'unknown', 'info'].includes(i.state), k);
     assert.notEqual(i.code, 'read_failed', k);

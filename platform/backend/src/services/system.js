@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { query } from '../db/pool.js';
 import { LIMITS as BACKUP, backupSettings, folder, listBackups, readState } from './backup.js';
 import { logger } from './logs.js';
+import { offsiteStatus } from './offsite.js';
 import { mailSettings, mailState } from './mailer.js';
 import { hourly } from './notifications.js';
 import { LIVE_TASKS } from './structure.js';
@@ -42,6 +43,14 @@ export async function backupState(now = Date.now()) {
   if (failed) return { state: 'attention', code: 'backup_failed', ...seen };
   if (!last) return { state: 'attention', code: 'backup_none', ...seen };
   return { ...flag(now - new Date(last.at) <= LIMITS.backup_hours * HOUR, 'backup_old'), ...seen };
+}
+
+export async function offsiteState() {
+  if (!await folder() || !(await backupSettings()).offsite_enabled) return { state: 'info', code: 'offsite_off' };
+  const { healthy, last_copy_at, error, error_at, running } = await offsiteStatus(), seen = { last_copy_at, copy_error: error, copy_error_at: error_at };
+  if (error) return { state: 'attention', code: 'offsite_failing', ...seen };
+  if (!last_copy_at) return { state: 'unknown', code: running ? 'offsite_running' : 'offsite_not_yet', ...seen };
+  return { ...flag(healthy, 'offsite_old'), ...seen };
 }
 
 const PARTS = {
@@ -85,6 +94,7 @@ const PARTS = {
     return { ...(!on ? { state: 'info', code: 'email_off' } : flag(!failing, 'email_failing')), ...seen };
   },
   backups: () => backupState(),
+  offsite: () => offsiteState(),
 };
 
 async function read(name, fn, ms) {
