@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
+import { savedText } from './Requests.jsx';
 import { nextColor } from './LabelsForm.jsx';
 import { priorityOptions, typeOptions } from './TaskBits.jsx';
-import { Area, Dialog, Field, Form, Input, Select, useLoad } from './ui.jsx';
+import { Area, Dialog, Field, Form, Input, Select, useLoad, useToast } from './ui.jsx';
 
 const PATHS = { group: 'groups', component: 'components', task: 'tasks' };
 const PARENT = { component: 'group_id', task: 'component_id' };
@@ -11,7 +12,7 @@ export const itemUrl = (p, level, id) => `${p.url}/${PATHS[level]}${id ? '/' + i
 
 // Adds (item without id) or edits a group, component or task. parents: [id, name] choices of the level above.
 export default function ItemForm({ p, level, item, parents, people = [], onClose, onSaved }) {
-  const { t, nm } = useI18n();
+  const { t, nm } = useI18n(), { show } = useToast();
   const name = level === 'task' ? 'title' : 'name', key = PARENT[level];
   const [f, set] = useState({ [name + '_ar']: item[name + '_ar'] ?? '', [name + '_en']: item[name + '_en'] ?? '', weight: item.weight ?? 1, sort: item.sort ?? 0,
     ...(level === 'task' ? { description: item.description ?? '', assignee_id: item.assignee_id ?? '', planned_start: item.planned_start ?? '', planned_due: item.planned_due ?? '', effort_hours: item.effort_hours ?? '', priority: item.priority ?? 'normal', type: item.type ?? 'task',
@@ -23,7 +24,7 @@ export default function ItemForm({ p, level, item, parents, people = [], onClose
     const body = { ...f, weight: Number(f.weight), sort: Number(f.sort), ...(key ? { [key]: Number(f[key]) } : {}),
       ...(level === 'task' ? { assignee_id: Number(f.assignee_id) || null, effort_hours: f.effort_hours === '' ? null : Number(f.effort_hours), depends_on: deps.map(d => d.id), ...(relabelled ? { labels: ids(labels) } : {}) } : {}) };
     if (!item.id) await api.post(itemUrl(p, level), body);
-    else await api.patch(itemUrl(p, level, item.id), level === 'task' ? { ...body, version: item.version } : body);
+    else { const r = await api.patch(itemUrl(p, level, item.id), level === 'task' ? { ...body, version: item.version } : body); if (r.pending) show(savedText(t, r)); }
     await onSaved();
   };
   return (

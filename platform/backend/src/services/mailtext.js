@@ -15,6 +15,7 @@ const TEXT = {
     mention: 'إشارة إليك من {who} في {key}', chat_mention: 'إشارة إليك من {who} في قناة {channel}', group_mention: 'إشارة إليك من {who} في القناة الخاصة {group}',
     note: 'ملاحظة جديدة من {who} على {key}', notes: 'ملاحظات جديدة على {key}: {n}، آخرها من {who}', change: 'تغيير من {who} في {key}: {what}', changes: 'تغييرات في {key}: {n}، آخرها من {who}. شملت: {what}',
     archived: 'أُرشفت {key} بواسطة {who}', restored: 'استُعيدت {key} بواسطة {who}', assigned: 'أُسندت إليك {key} من {who}', assigned_0: 'أُسندت إليك {key}',
+    request_asked: 'طلب موافقة من {who} على تغيير في {key}', request_approved: 'وافق {who} على تغييرك في {key}', request_rejected: 'رفض {who} تغييرك في {key}',
     due_soon: 'يقترب موعد {key}', overdue: 'تأخرت {key}', milestone_due_soon: 'يقترب موعد معلم', milestone_overdue: 'تأخر معلم',
     f_percent: 'الإنجاز', f_test_status: 'حالة الاختبار', f_review_status: 'حالة المراجعة', f_assignee_id: 'المسؤول', f_planned_start: 'البدء المخطط', f_planned_due: 'الاستحقاق', f_priority: 'الأولوية',
     f_board_column: 'عمود اللوحة', f_checklist: 'قائمة التحقق', f_files: 'ملف جديد', f_archived: 'الأرشفة', f_restored: 'الاستعادة',
@@ -32,6 +33,7 @@ const TEXT = {
     mention: '{who} mentioned you in {key}', chat_mention: '{who} mentioned you in the channel {channel}', group_mention: '{who} mentioned you in the private channel {group}',
     note: '{who} wrote a note on {key}', notes: '{n} new notes on {key}, the latest by {who}', change: '{who} changed {key}: {what}', changes: '{n} changes in {key}, the latest by {who}. Changed: {what}',
     archived: '{who} archived {key}', restored: '{who} restored {key}', assigned: '{who} assigned {key} to you', assigned_0: '{key} was assigned to you',
+    request_asked: '{who} asks you to approve a change in {key}', request_approved: '{who} approved your change in {key}', request_rejected: '{who} rejected your change in {key}',
     due_soon: '{key} is due soon', overdue: '{key} is overdue', milestone_due_soon: 'A milestone is due soon', milestone_overdue: 'A milestone is overdue',
     f_percent: 'progress', f_test_status: 'test status', f_review_status: 'review status', f_assignee_id: 'assignee', f_planned_start: 'planned start', f_planned_due: 'due date', f_priority: 'priority',
     f_board_column: 'board column', f_checklist: 'checklist', f_files: 'new file', f_archived: 'archived', f_restored: 'restored',
@@ -77,7 +79,7 @@ function item(n, lang, base) {
   const v = { who: n.actor, key: `${n.project_code}-${n.number}`, n: n.times, what: (n.fields ?? []).map(f => T['f_' + f] ?? f).join(T.and), channel: n.channel_general ? T.general : n.channel, group: n.group_name };
   const title = n.kind === 'note' ? (many ? 'notes' : 'note') : n.kind === 'change' ? (many ? 'changes' : ['archived', 'restored'].includes(first) ? first : 'change') : n.kind === 'assigned' && !n.actor ? 'assigned_0' : n.kind;
   const path = n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}`
-    : n.number ? `/projects/${n.project_id}/task/${n.number}` : `/projects/${n.project_id}/schedule`;
+    : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? `/projects/${n.project_id}/task/${n.number}` : `/projects/${n.project_id}/schedule`;
   return { title: [title, v], name: pick('name'), place: pick('project'), url: base + path, due: n.due && wall(lang, new Date(n.due + 'T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }) };
 }
 

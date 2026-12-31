@@ -34,10 +34,11 @@ function useNews() {
     if (n.kind === 'mention') return t('nt_mention', { who, key });
     if (n.kind === 'note') return t(many ? 'nt_notes' : 'nt_note', { n: n.times, who, key });
     if (n.kind === 'change') return !many && ['archived', 'restored'].includes(n.fields[0]) ? t('nt_' + n.fields[0], { who, key }) : t(many ? 'nt_changes' : 'nt_change', { n: n.times, who, key, what });
+    if (n.kind.startsWith('request_')) return t('nt_' + n.kind, { who, key });
     return n.kind === 'assigned' && who ? t('nt_assigned', { who, key }) : t('n_' + n.kind);
   };
 }
-const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
+const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
 const LIMIT = 100;                                       // rows of the list (services/notifications.js)
 
 export function Notifications() {
@@ -55,7 +56,7 @@ export function Notifications() {
         {state.data?.rows.some(n => !n.read) && <button className="btn" onClick={() => all(state.data.rows)}>{t('mark_read')}</button>}</div>
       <Loaded state={state}>{({ rows }) => (rows.length ? <ul className="card notes flat nt">{rows.map(n => (
         <li key={n.id}><div><Link className={n.read ? '' : 'nt-new'} to={target(n)} onClick={open(n)} onAuxClick={e => { if (e.button === 1) open(n)(); }}>{news(n)}</Link> {!n.read && <Tag kind="info">{t('new')}</Tag>} {n.archived && <Tag>{t('archived')}</Tag>}</div>
-          {nm(n) && <div dir="auto">{nm(n)}</div>}{n.number && <Meta x={n} />}<Labels items={n.labels} /><div className="muted small">{n.project_id && <><bdi>{nm(n, 'project')}</bdi> · </>}{n.due && <>{t('planned_due')}: {day(n.due)} · </>}{time(n.created_at)}</div></li>
+          {nm(n) && <div dir="auto">{nm(n)}</div>}{n.reason && <div className="pre" dir="auto">{t('ap_why', { reason: n.reason })}</div>}{n.number && <Meta x={n} />}<Labels items={n.labels} /><div className="muted small">{n.project_id && <><bdi>{nm(n, 'project')}</bdi> · </>}{n.due && <>{t('planned_due')}: {day(n.due)} · </>}{time(n.created_at)}</div></li>
       ))}</ul> : <p className="empty muted">{t(unread ? 'nt_no_unread' : 'no_notifications')}</p>)}</Loaded>
     </>
   );

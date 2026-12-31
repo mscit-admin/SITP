@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ColumnsForm from '../components/ColumnsForm.jsx';
+import { PendingMark, savedText, WaitNote } from '../components/Requests.jsx';
 import { Labels, MoreFilters, numberIn, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Bar, Confirm, Dialog, Filter, Form, Input, Loaded, Pct, Schedule, Waiting, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -21,7 +22,7 @@ export default function Board({ p }) {
   const mayEnter = (x, to) => to.key !== x.column && (to.stage !== 'done' || p.can('task.approve'));
   const send = async (x, to, percent) => {
     setBusy(true);
-    try { await api.post(`${p.url}/tasks/${x.id}/move`, { ...(to.id ? { column: to.id } : { stage: to.stage }), version: x.version, ...(percent ? { percent } : {}) }); show(t('saved')); setAsk(null); }
+    try { const r = await api.post(`${p.url}/tasks/${x.id}/move`, { ...(to.id ? { column: to.id } : { stage: to.stage }), version: x.version, ...(percent ? { percent } : {}) }); show(savedText(t, r)); setAsk(null); }
     catch (e) { show(errText(e), true); if (['changed_meanwhile', 'column_not_found'].includes(e.data?.error)) setAsk(null); }
     await Promise.all([state.reload(), p.reload()]);
     setBusy(false);
@@ -57,6 +58,7 @@ export default function Board({ p }) {
               <Filter label={t('label')} value={get('label')} onChange={set('label')} options={labels(d)} />
             </MoreFilters>
           </div>
+          <WaitNote p={p} />
           <div className="board" style={{ '--n': d.columns.length }}>{d.columns.map(c => {
             const s = c.key, mine = tasks.filter(x => x.column === s), limit = shown[s] ?? STEP, target = drag && mayEnter(drag, c);
             return (
@@ -74,6 +76,7 @@ export default function Board({ p }) {
                       <span className="row between small"><span>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</span><Pct value={x.percent} /></span>
                       <Bar value={x.percent} label={t('percent')} />
                       {(x.planned_due || x.waiting > 0) && <span className="row small">{x.planned_due && <>{day(x.planned_due)} {['overdue', 'at_risk'].includes(x.schedule.state) && <Schedule s={{ ...x.schedule, late: 0, remaining: null }} />}</>}<Waiting n={x.waiting} /></span>}
+                      <PendingMark p={p} items={x.pending} />
                       {on && <select aria-label={t('move_task', { name })} value="" disabled={busy} onChange={e => move(x, d.columns.find(c => String(c.key) === e.target.value))}><option value="">{t('move_to')}</option>
                         {d.columns.filter(to => mayEnter(x, to)).map(to => <option key={to.key} value={to.key}>{nm(to)}</option>)}</select>}
                     </li>

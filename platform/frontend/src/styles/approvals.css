@@ -1,0 +1,10 @@
+/* Requests to change a task: the page of the approvals, and their marks on the tasks. Logical properties only. */
+.ap-list > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: .2rem .8rem; padding-block: .8rem; border-block-start: 1px solid var(--line); } .ap-list > li:first-child { border: 0; }
+.ap-list > li > input { margin-block-start: .3rem; } .ap-list .ap-body { grid-column: 2; min-inline-size: 0; } .ap-body > .form-error { margin-block: .4rem 0; } .ap-list .ap-act { align-self: start; }
+.ap-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-block-end: .4rem; } .ap-head h2 { margin: 0; } .ap-page section + section { margin-block-start: 1.6rem; }
+.ap-changes { display: grid; gap: .1rem; margin-block: .25rem; } .ap-changes > li { overflow-wrap: anywhere; padding: 0; border: 0; } .ap-changes s { color: var(--muted); } .ap-changes ins { text-decoration: none; font-weight: 600; } .ap-changes .ap-now { color: var(--warn); }
+.ap-long { display: block; max-block-size: 9rem; overflow: auto; white-space: pre-wrap; background: var(--field); border-radius: 6px; padding: .3rem .6rem; margin-block: .2rem; font-weight: 400; }
+.ap-mark { display: grid; gap: .1rem; margin-block-start: .3rem; font-size: .9rem; } .ap-mark > .tag { justify-self: start; }
+.ap-card { margin-block-end: 1rem; } .ap-card li + li { border-block-start: 1px solid var(--line); margin-block-start: .6rem; padding-block-start: .6rem; } .ap-card .ap-changes li { margin: 0; padding: 0; border: 0; }
+@media (max-width: 600px) { .ap-list .ap-act { grid-column: 2; } }
+.column .ap-changes { gap: .1rem; margin-block: .1rem; }

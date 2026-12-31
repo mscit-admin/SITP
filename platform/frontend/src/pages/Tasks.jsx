@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import LabelsForm from '../components/LabelsForm.jsx';
 import Notes from '../components/Notes.jsx';
+import { PendingMark, savedText, WaitNote } from '../components/Requests.jsx';
 import { Labels, MoreFilters, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Check, Confirm, Dialog, Filter, Form, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -31,7 +32,7 @@ export default function Tasks({ p }) {
   const [labelling, setLabelling] = useState(false);
   const members = useLoad(() => api.get(p.url + '/members'), [p.url]);
   const people = (members.data?.members ?? []).filter(m => m.is_active && ['manager', 'member'].includes(m.role)).map(m => [m.user_id, m.full_name]);
-  const [refused, setRefused] = useState(0);              // a refused percentage goes back to what is stored
+  const [refused, setRefused] = useState(0);              // a refused percentage, or one that waits for approval, goes back to what is stored
   const [picked, setPicked] = useState([]), [planning, setPlanning] = useState(false);
   useEffect(() => setPicked([]), [params]);
   const edit = p.can('structure.edit') && p.editable, progress = p.can('task.progress') && p.editable;
@@ -39,7 +40,10 @@ export default function Tasks({ p }) {
   const changed = async () => { setForm(null); setPicked([]); setAsk(null); await Promise.all([list.reload(), labels.reload(), p.reload()]); };
 
   const patch = async (task, body) => {
-    try { await api.patch(itemUrl(p, 'task', task.id), { ...body, version: task.version }); show(t('saved')); } catch (e) { show(errText(e), true); setRefused(n => n + 1); }
+    try {
+      const r = await api.patch(itemUrl(p, 'task', task.id), { ...body, version: task.version });
+      show(savedText(t, r)); if (r.pending) setRefused(n => n + 1);
+    } catch (e) { show(errText(e), true); setRefused(n => n + 1); }
     await changed();                    // also after a refusal: the controls go back to what is stored
   };
   const act = async (task, action) => { if (await attempt(() => api.post(itemUrl(p, 'task', task.id) + '/' + action))) await changed(); else setAsk(null); };
@@ -61,6 +65,7 @@ export default function Tasks({ p }) {
           <Check label={t('show_archived')} value={get('archived')} onChange={v => setFilter('archived', v ? '1' : '')} />
         </MoreFilters>
       </div>
+      <WaitNote p={p} />
       <div className="row between list-head">
         <select aria-label={t('order_by')} value={get('sort')} onChange={e => setFilter('sort', e.target.value)}><option value="">{t('order_structure')}</option><option value="priority">{t('order_priority')}</option></select>
         {[...FILTERS, ...EXTRA].some(get) && <button className="link" onClick={clear}>{t('clear_filters')}</button>}
@@ -76,7 +81,7 @@ export default function Tasks({ p }) {
                 <tr key={x.id} className={x.archived_at ? 'dim' : ''}>
                   {edit && <td><input type="checkbox" aria-label={t('select_task', { name })} disabled={!!x.archived_at} checked={picked.includes(x.id)} onChange={e => setPicked(e.target.checked ? [...picked, x.id] : picked.filter(i => i !== x.id))} /></td>}
                   <td className="t-name"><div className="t-meta"><TaskKey code={p.project.code} number={x.number} projectId={p.project.id} /><TypeTag value={x.type} /><Priority value={x.priority} /></div>
-                    <Link className="t-title" to={taskUrl(p.project.id, x.number)}>{name}</Link> {x.archived_at && <Tag>{t('archived')}</Tag>}<Labels items={x.labels} /><div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}</td>
+                    <Link className="t-title" to={taskUrl(p.project.id, x.number)}>{name}</Link> {x.archived_at && <Tag>{t('archived')}</Tag>}<Labels items={x.labels} /><div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}<PendingMark p={p} items={x.pending} /></td>
                   <td>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</td>
                   <td className="nowrap">{x.planned_due && <div>{day(x.planned_due)}</div>}<Schedule s={x.schedule} /></td>
                   <td><Percent key={x.version + '-' + refused} value={x.percent} disabled={!on} label={`${t('percent')}: ${name}`} onSave={v => patch(x, { percent: v })} /></td>
@@ -100,7 +105,7 @@ export default function Tasks({ p }) {
       ) : <p className="empty muted">{t('no_tasks')}</p>)}</Loaded>
       {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => { setForm(null); labels.reload(); }} onSaved={changed} />}
       {labelling && <LabelsForm p={p} onClose={() => { setLabelling(false); changed(); }} />}
-      {planning && <PlanForm p={p} labels={labelOptions} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async n => { setPlanning(false); show(t('plan_done', { n })); await changed(); }} />}
+      {planning && <PlanForm p={p} labels={labelOptions} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async r => { setPlanning(false); show(r.pending ? t('ap_plan_sent', { n: r.pending }) : t('plan_done', { n: r.changed })); await changed(); }} />}
       {notes && <Dialog title={`${t('notes')}: ${nm(notes, 'title')}`} onClose={() => { setNotes(null); list.reload(); }}>{notes.description && <p className="pre muted">{notes.description}</p>}<Notes p={p} task={notes} canAdd={progress && !notes.archived_at} />
         <div className="dialog-actions"><button className="btn" onClick={() => { setNotes(null); list.reload(); }}>{t('close')}</button></div></Dialog>}
       {ask && <Confirm title={t('archive_ask', { name: nm(ask, 'title') })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(null)} onConfirm={() => act(ask, 'archive')} />}
@@ -120,7 +125,7 @@ function PlanForm({ p, labels, ids, people, onClose, onSaved }) {
       <p className="muted">{t('plan_hint')}</p>
       <Form onCancel={onClose} onSubmit={async () => {
         const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '').map(([k, v]) => [k, k === 'assignee_id' && v === 'none' ? null : ['assignee_id', 'add_label'].includes(k) ? Number(v) : v]));
-        await onSaved((await api.post(p.url + '/tasks/plan', { task_ids: ids, ...body })).changed);
+        await onSaved(await api.post(p.url + '/tasks/plan', { task_ids: ids, ...body }));
       }}>
         <Select label={t('assignee')} value={f.assignee_id} onChange={on('assignee_id')} options={[['', t('keep')], ['none', t('unassigned')], ...people]} />
         <div className="two-col tight">

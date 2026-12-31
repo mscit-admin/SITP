@@ -50,6 +50,7 @@ const load = async (db, projectId, level, id) => {
   if (!row) throw notFound(level + '_not_found');
   return row;
 };
+export const lockTask = (db, projectId, id) => load(db, projectId, 'task', id);
 // The parent chain must exist in this project and not be archived. Rows are locked (shared) against archiving.
 async function assertParent(db, projectId, level, id) {
   for (let l = LEVELS[level].parent, pid = id; l; l = LEVELS[l].parent) {
