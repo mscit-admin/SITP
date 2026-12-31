@@ -6,6 +6,7 @@ import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { cleanName, deleteFile, finishFile, isImage, LIMITS, listFiles, putPart, readFile, readyFile, startFile } from '../services/attachments.js';
 import { audit } from '../services/logs.js';
+import { newsTx } from '../services/watch.js';
 import { bad, idParam, parse, text } from '../utils/http.js';
 
 const r = Router();
@@ -38,8 +39,9 @@ r.put('/attachments/:fileId/parts/:n', need('task.progress'), async (req, res) =
 // sha256: what the browser read from the file, when it can compute one (it needs HTTPS for that)
 r.post('/attachments/:fileId/finish', need('task.progress'), async (req, res) => {
   const fileId = idParam(req.params.fileId), sha256 = req.body && Object.keys(req.body).length ? parse(req.body, { sha256: hash }).sha256 : null;
-  res.json(await projectTx(req, async db => {
+  res.json(await newsTx(req, async (db, news) => {
     const done = await finishFile(db, req.scope.projectId, fileId, req.user.id, sha256);
+    if (done.task) await news.changed([{ task: done.task.id, fields: ['files'] }]);
     if (done.task) await record(db, req, 'upload', done, 'after');
     return shown(done.file);
   }));

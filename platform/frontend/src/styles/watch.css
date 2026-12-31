@@ -1,0 +1,8 @@
+/* Suggested people, followers of a task, notifications. Logical properties only. */
+.mn-list { position: fixed; inset: auto; margin: 0; padding: .25rem; overflow: auto; overscroll-behavior: contain; background: var(--card); color: inherit; border: 1px solid #b0bfc5; border-radius: var(--radius); box-shadow: 0 6px 20px #0003; }
+.mn-list li { display: flex; align-items: baseline; justify-content: space-between; gap: .1rem 1rem; flex-wrap: wrap; padding: .45rem .7rem; border: 0; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere; } .mn-list li[aria-selected=true] { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 3px 0 var(--accent), inset -3px 0 var(--accent); }
+.mn-live { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.wt { display: flex; align-items: start; flex-wrap: wrap; gap: .3rem .8rem; } .wt details { margin: 0; padding-block: .35rem; } .wt details ul { display: flex; flex-wrap: wrap; gap: .3rem; margin-block-start: .3rem; } .wt details li { background: var(--accent-soft); border-radius: 6px; padding: 0 .5rem; font-size: .9rem; } .wt > small { padding-block: .45rem; }
+
+.nt li { display: grid; gap: .15rem; } .nt li > div { min-inline-size: 0; overflow-wrap: anywhere; } .nt .nt-new { font-weight: 700; }

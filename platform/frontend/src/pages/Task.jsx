@@ -5,6 +5,7 @@ import Checklist from '../components/Checklist.jsx';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import Notes from '../components/Notes.jsx';
 import { Labels, Priority, TaskKey, TypeTag } from '../components/TaskBits.jsx';
+import WatchButton from '../components/WatchButton.jsx';
 import { Confirm, Field, Loaded, Pct, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -26,7 +27,7 @@ function Page({ p, number }) {
   const { t, nm, errText } = useI18n(), { show, attempt } = useToast(), { ready } = useBranding();
   const state = useLoad(() => api.get(`${p.url}/tasks/number/${encodeURIComponent(number)}`), []);
   const task = state.data?.task, name = nm(task, 'title'), app = t('app');
-  const [form, setForm] = useState(null), [ask, setAsk] = useState(false);
+  const [form, setForm] = useState(null), [ask, setAsk] = useState(false), [noted, setNoted] = useState(0);
   // the provider of the language sets the title too, and its effect runs after this one
   useEffect(() => {
     const id = setTimeout(() => { if (name) document.title = `${p.project.code}-${number} ${name} · ${app}`; });
@@ -58,8 +59,9 @@ function Page({ p, number }) {
             <h2 dir="auto">{name}</h2>
             {edit && <div className="row">{task.archived_at ? <button className="btn" onClick={() => act('restore')}>{t('restore')}</button>
               : <><button className="btn primary" onClick={() => setForm(task)}>{t('edit')}</button><button className="btn" onClick={() => setAsk(true)}>{t('archive')}</button></>}</div>}
+            <WatchButton p={p} task={task} stamp={noted} />
           </div>
-          <Body p={p} task={task} patch={patch} />
+          <Body p={p} task={task} patch={patch} onNote={() => setNoted(n => n + 1)} />
           {form && <EditForm p={p} task={form} onClose={() => { setForm(null); reload(); }} />}
           {ask && <Confirm title={t('archive_ask', { name })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(false)} onConfirm={() => act('archive')} />}
         </div>
@@ -68,7 +70,7 @@ function Page({ p, number }) {
   );
 }
 
-function Body({ p, task, patch }) {
+function Body({ p, task, patch, onNote }) {
   const { t, nm, day, time } = useI18n(), { user } = useSession();
   const open = p.editable && !task.archived_at, mine = p.can('task.progress.any') || task.assignee_id === user.id, approve = p.can('task.approve');
   const on = open && p.can('task.progress') && mine;
@@ -81,7 +83,7 @@ function Body({ p, task, patch }) {
         <section className="card"><h2>{t('description')}</h2>{task.description ? <p className="pre td-text" dir="auto">{task.description}</p> : <p className="muted td-text">{t('td_no_description')}</p>}</section>
         <Checklist p={p} task={task} canEdit={on || (open && p.can('structure.edit'))} onPercent={on ? n => patch({ percent: n }) : null} allowed={allowed} />
         <Attachments p={p} task={task} canAdd={open && p.can('task.progress')} />
-        <section className="card"><h2>{t('notes')}</h2><Notes p={p} task={task} canAdd={open && p.can('task.progress')} /></section>
+        <section className="card"><h2>{t('notes')}</h2><Notes p={p} task={task} canAdd={open && p.can('task.progress')} onAdded={onNote} /></section>
       </div>
       <aside className="td-side" aria-label={t('details')}>
         <div className="card td-state">

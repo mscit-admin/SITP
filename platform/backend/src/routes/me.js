@@ -4,7 +4,7 @@ import { query } from '../db/pool.js';
 import { loadCalendar, today } from '../services/calendar.js';
 import { TASK_LABELS } from '../services/labels.js';
 import { openStream } from '../services/live.js';
-import { listNotifications, unreadCount } from '../services/notifications.js';
+import { listNotifications, markRead, unreadCount } from '../services/notifications.js';
 import { taskSchedule } from '../services/schedule.js';
 import { LIVE_TASKS } from '../services/structure.js';
 
@@ -22,12 +22,13 @@ r.get('/tasks', async (req, res) => {
 
 r.get('/live', openStream);
 
-r.get('/notifications', async (req, res) => res.json({ rows: await listNotifications(req.user.id) }));
+r.get('/notifications', async (req, res) => res.json({ rows: await listNotifications(req.user.id, { unread: req.query.unread === '1' }) }));
 r.get('/notifications/count', async (req, res) => res.json({ unread: await unreadCount(req.user.id) }));
-// everything up to the newest one the person has seen; what arrived since stays unread
+// up_to: everything up to this one; ids: these. What arrived since the person looked stays unread.
 r.post('/notifications/read', async (req, res) => {
-  const upTo = Number.isInteger(req.body?.up_to) ? Math.min(req.body.up_to, 2147483647) : 0;
-  await query('UPDATE notifications SET read_at = now() WHERE user_id = $1 AND id <= $2 AND read_at IS NULL', [req.user.id, upTo]);
+  const upTo = Number.isInteger(req.body?.up_to) ? Math.max(0, Math.min(req.body.up_to, 2147483647)) : 0;
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter(n => Number.isInteger(n) && n > 0 && n <= 2147483647).slice(0, 200) : [];
+  await markRead(req.user.id, { upTo, ids });
   res.json({ ok: true });
 });
 

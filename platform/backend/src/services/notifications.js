@@ -1,31 +1,54 @@
 // In-app notifications. What a row says is read when it is shown, through the reader's CURRENT access: a person who
-// left the project, or an archived item, shows nothing.
+// left the project shows nothing, nor does a date or an assignment of an archived item.
 import { query, tx } from '../db/pool.js';
+import { permissionsOf, ROLES } from './access.js';
 import { loadCalendar, today } from './calendar.js';
 import { TASK_LABELS } from './labels.js';
+import { signal } from './live.js';
 import { milestoneSchedule, SOON, taskSchedule } from './schedule.js';
 import { LIVE_TASKS, trees } from './structure.js';
 
+export async function rolesWith(permission) {
+  const out = [];
+  for (const r of ROLES) if ((await permissionsOf(r)).includes(permission)) out.push(r);
+  return out;
+}
+
+// $1 the reader, $2 and $3 the roles that see tasks and that take part in conversations. Notes and changes of an archived
+// task stay, because its page does, and the archiving itself is one of them.
+const TALK = `n.kind IN ('mention', 'note', 'change')`;
 const VISIBLE = `FROM notifications n
   JOIN projects p ON p.id = n.project_id AND p.status <> 'archived'
   LEFT JOIN project_members m ON m.project_id = n.project_id AND m.user_id = n.user_id
-  JOIN users u ON u.id = n.user_id AND (u.is_system_admin OR m.role IN ('manager', 'member'))
-  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND t.project_id = n.project_id AND t.id = n.entity_id AND t.archived_at IS NULL
+  JOIN users u ON u.id = n.user_id AND (u.is_system_admin OR CASE WHEN ${TALK} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
+  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind <> 'chat_mention' AND t.project_id = n.project_id AND t.id = n.entity_id AND (t.archived_at IS NULL OR ${TALK})
   LEFT JOIN milestones s ON n.kind LIKE 'milestone%' AND s.project_id = n.project_id AND s.id = n.entity_id AND s.archived_at IS NULL
-  WHERE n.user_id = $1 AND (t.id IS NOT NULL OR s.id IS NOT NULL)`;
+  LEFT JOIN messages g ON n.kind = 'chat_mention' AND g.project_id = n.project_id AND g.id = n.entity_id AND g.deleted_at IS NULL
+  LEFT JOIN channels c ON c.project_id = g.project_id AND c.id = g.channel_id
+  LEFT JOIN users a ON a.id = n.actor_id
+  WHERE n.user_id = $1 AND (t.id IS NOT NULL OR s.id IS NOT NULL OR c.id IS NOT NULL)`;
+const reader = async userId => [userId, await rolesWith('task.view'), await rolesWith('chat.use')];
 
-export const unreadCount = async userId => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, [userId])).rows[0].n;
-export const listNotifications = async userId => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
+export const unreadCount = async userId => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, await reader(userId))).rows[0].n;
+export const listNotifications = async (userId, { unread = false } = {}) => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
+    n.times, n.detail AS fields, a.full_name AS actor, g.id AS message_id, c.id AS channel_id, c.name AS channel, c.is_general AS channel_general, t.archived_at IS NOT NULL AS archived,
     n.project_id, p.name_ar AS project_ar, p.name_en AS project_en, p.code AS project_code, t.component_id, t.number, t.priority, t.type, ${TASK_LABELS},
-    coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ORDER BY n.id DESC LIMIT 100`, [userId])).rows;
+    coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ${unread ? 'AND n.read_at IS NULL' : ''} ORDER BY n.id DESC LIMIT 100`, await reader(userId))).rows;
 
-export const notifyAssigned = (db, { projectId, taskId, userId }) =>
-  db.query(`INSERT INTO notifications(user_id, project_id, kind, entity_id) VALUES ($1,$2,'assigned',$3)`, [userId, projectId, taskId]);
+// The rows of `ids`, and all up to `upTo`. News that came meanwhile has a new id and stays unread, also when it counts on in the same row.
+export const markRead = (userId, { upTo = 0, ids = [] }) => query(`WITH x AS (SELECT id FROM notifications WHERE user_id = $1 AND read_at IS NULL AND (id <= $2 OR id = ANY($3))
+    ORDER BY entity_id, kind FOR UPDATE)
+  UPDATE notifications n SET read_at = now() FROM x WHERE n.id = x.id`, [userId, upTo, ids]);
 
 const LOCK = 7203012;
 // Runs every hour (server.js): today's snapshot of each project, and alerts for dates that are near or over.
 // Safe to repeat: a snapshot is overwritten, an alert exists once per person, item and date.
-export const dailyWork = (day = today()) => tx(async db => {
+export async function dailyWork(day = today()) {
+  const told = new Set(), done = await tx(db => work(db, day, told));
+  signal(told, 'notifications');
+  return done;
+}
+async function work(db, day, told) {
   if (!(await db.query('SELECT pg_try_advisory_xact_lock($1) AS ok', [LOCK])).rows[0].ok) return null;
   const projects = (await db.query(`SELECT id, status FROM projects WHERE status <> 'archived'`)).rows;
   let snapshots = 0;
@@ -52,16 +75,19 @@ export const dailyWork = (day = today()) => tx(async db => {
     if (s.state !== 'upcoming') rows.push([m.user_id, m.project_id, 'milestone_' + s.state, m.id, m.due_date]);
   }
   let alerts = 0;
-  for (const r of rows) alerts += (await db.query(`INSERT INTO notifications(user_id, project_id, kind, entity_id, due) VALUES ($1,$2,$3,$4,$5)
-    ON CONFLICT DO NOTHING`, r)).rowCount;
+  for (const r of rows) {
+    const { rowCount } = await db.query(`INSERT INTO notifications(user_id, project_id, kind, entity_id, due) VALUES ($1,$2,$3,$4,$5)
+      ON CONFLICT DO NOTHING`, r);
+    if (rowCount) { alerts++; told.add(r[0]); }
+  }
   return { snapshots, alerts };
-});
+}
 
 // When the hourly run last took place in this process, for the system status page. The error text stays in the log.
 export const hourly = { last_run_at: null, last_ok_at: null, outcome: null, result: null };      // outcome: ok | skipped | failed
-export async function runHourly(work = dailyWork) {
+export async function runHourly(run = dailyWork) {
   try {
-    const result = await work();                       // null: another process was doing the same work
+    const result = await run();                       // null: another process was doing the same work
     Object.assign(hourly, { outcome: result ? 'ok' : 'skipped', result });
     if (result) hourly.last_ok_at = new Date();
     return result;

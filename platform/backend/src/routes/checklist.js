@@ -1,9 +1,10 @@
 // /api/projects/:projectId — the checklist of a task. Behind projectScope (middleware/scope.js).
 import { Router } from 'express';
 import { query } from '../db/pool.js';
-import { need, projectTx } from '../middleware/scope.js';
+import { need } from '../middleware/scope.js';
 import { addItem, changeItem, listItems, openTask, removeItem } from '../services/checklist.js';
 import { audit } from '../services/logs.js';
+import { newsTx } from '../services/watch.js';
 import { bool, forbidden, idParam, oneOf, parse, text } from '../utils/http.js';
 
 const r = Router();
@@ -17,9 +18,10 @@ const allow = req => task => {
   throw forbidden(can('task.progress') ? { reason: 'not_assigned' } : { permission: 'task.progress' });
 };
 // fn(db, projectId, taskId) → { result, action, itemId, change }; no change: nothing to record
-const changing = (req, fn) => projectTx(req, async db => {
+const changing = (req, fn) => newsTx(req, async (db, news) => {
   const { projectId } = req.scope, task = await openTask(db, projectId, idParam(req.params.id), allow(req));
   const { result, action, itemId, change } = await fn(db, projectId, task.id);
+  if (change) await news.changed([{ task: task.id, fields: ['checklist'] }]);
   if (change) await audit(db, req, { projectId, action, entity: 'checklist', entityId: itemId, label: task.title_ar, ...change });
   return result;
 });

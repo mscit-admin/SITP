@@ -1,8 +1,11 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Labels, Priority, TaskKey, taskUrl, TypeTag } from '../components/TaskBits.jsx';
-import { Loaded, Pct, Schedule, Tag, useLoad, useToast } from '../components/ui.jsx';
+import { Check, Loaded, Pct, Schedule, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
-import { api } from '../lib/api.js';
+import { api, qs } from '../lib/api.js';
+import { useLive } from '../lib/live.jsx';
+import '../styles/watch.css';
 
 const Meta = ({ x }) => <div className="t-meta"><TaskKey code={x.project_code} number={x.number} projectId={x.project_id} /><TypeTag value={x.type} /><Priority value={x.priority} /></div>;
 
@@ -21,19 +24,38 @@ export function MyTasks() {
   );
 }
 
+// What a notification says: what happened, who did it (the last one of several) and where. Dates only say what they are.
+function useNews() {
+  const { t, lang } = useI18n();
+  return n => {
+    const key = `${n.project_code}-${n.number}`, who = n.actor, what = (n.fields ?? []).map(f => t('nf_' + f)).join(lang === 'ar' ? '، ' : ', '), many = n.times > 1;
+    if (n.kind === 'chat_mention') return t('nt_chat', { who, channel: n.channel_general ? t('nt_general') : n.channel });
+    if (n.kind === 'mention') return t('nt_mention', { who, key });
+    if (n.kind === 'note') return t(many ? 'nt_notes' : 'nt_note', { n: n.times, who, key });
+    if (n.kind === 'change') return !many && ['archived', 'restored'].includes(n.fields[0]) ? t('nt_' + n.fields[0], { who, key }) : t(many ? 'nt_changes' : 'nt_change', { n: n.times, who, key, what });
+    return n.kind === 'assigned' && who ? t('nt_assigned', { who, key }) : t('n_' + n.kind);
+  };
+}
+const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
+const LIMIT = 100;                                       // rows of the list (services/notifications.js)
+
 export function Notifications() {
-  const { t, nm, day, time } = useI18n(), { attempt } = useToast();
-  const state = useLoad(() => api.get('/me/notifications'), []);
-  const read = async id => { await attempt(() => api.post('/me/notifications/read', { up_to: id }), null); window.dispatchEvent(new Event('pmp:read')); await state.reload(); };
+  const { t, nm, day, time } = useI18n(), { attempt } = useToast(), news = useNews();
+  const [unread, setUnread] = useState(false), state = useLoad(() => api.get('/me/notifications' + qs({ unread })), [unread]);
+  useLive('notifications', state.reload);
+  useLive('sync', state.reload);
+  const read = async body => { await attempt(() => api.post('/me/notifications/read', body), null); window.dispatchEvent(new Event('pmp:read')); };
+  // only what is on the screen, and what is older when the list is full: news may have come since
+  const all = async rows => { await read({ ids: rows.filter(n => !n.read).map(n => n.id), up_to: rows.length === LIMIT ? rows.at(-1).id : 0 }); await state.reload(); };
+  const open = n => () => { if (!n.read) read({ ids: [n.id] }); };
   return (
-    <Loaded state={state}>{({ rows }) => (
-      <>
-        <div className="head"><h1>{t('notifications')}</h1>{rows.some(n => !n.read) && <button className="btn" onClick={() => read(rows[0].id)}>{t('mark_read')}</button>}</div>
-        {rows.length ? <ul className="card notes flat">{rows.map(n => (
-          <li key={n.id}><span className="muted">{t('n_' + n.kind)}:</span> <Link to={n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`}>{nm(n)}</Link> {!n.read && <Tag kind="info">{t('new')}</Tag>}
-            {n.number && <Meta x={n} />}<Labels items={n.labels} /><div className="muted small"><bdi>{nm(n, 'project')}</bdi>{n.due && <> · {t('planned_due')}: {day(n.due)}</>} · {time(n.created_at)}</div></li>
-        ))}</ul> : <p className="empty muted">{t('no_notifications')}</p>}
-      </>
-    )}</Loaded>
+    <>
+      <div className="head"><h1>{t('notifications')}</h1><Check label={t('nt_unread_only')} value={unread} onChange={setUnread} />
+        {state.data?.rows.some(n => !n.read) && <button className="btn" onClick={() => all(state.data.rows)}>{t('mark_read')}</button>}</div>
+      <Loaded state={state}>{({ rows }) => (rows.length ? <ul className="card notes flat nt">{rows.map(n => (
+        <li key={n.id}><div><Link className={n.read ? '' : 'nt-new'} to={target(n)} onClick={open(n)} onAuxClick={e => { if (e.button === 1) open(n)(); }}>{news(n)}</Link> {!n.read && <Tag kind="info">{t('new')}</Tag>} {n.archived && <Tag>{t('archived')}</Tag>}</div>
+          {nm(n) && <div dir="auto">{nm(n)}</div>}{n.number && <Meta x={n} />}<Labels items={n.labels} /><div className="muted small"><bdi>{nm(n, 'project')}</bdi>{n.due && <> · {t('planned_due')}: {day(n.due)}</>} · {time(n.created_at)}</div></li>
+      ))}</ul> : <p className="empty muted">{t(unread ? 'nt_no_unread' : 'no_notifications')}</p>)}</Loaded>
+    </>
   );
 }
