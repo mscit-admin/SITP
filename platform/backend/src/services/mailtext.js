@@ -35,7 +35,7 @@ const TEXT = {
 };
 export const texts = TEXT;                                // the tests compare the two
 
-const APP = { ar: 'منصة إدارة المشاريع البرمجية', en: 'Software Projects Platform' };
+export const APP = { ar: 'منصة إدارة المشاريع البرمجية', en: 'Software Projects Platform' };
 const clean = v => String(v ?? '').replace(/[\r\n\t]+/g, ' ').trim();
 const plain = s => s.replace(/[\u2066-\u2069]/g, '');
 const esc = s => plain(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);

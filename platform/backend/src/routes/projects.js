@@ -11,6 +11,7 @@ import channels from './channels.js';
 import checklist from './checklist.js';
 import labelRoutes from './labels.js';
 import members from './members.js';
+import report from './report.js';
 import structure from './structure.js';
 import watch from './watch.js';
 
@@ -98,7 +99,7 @@ scoped.patch('/', need('project.manage'), async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
-scoped.use(labelRoutes, checklist, attachments, channels, watch);
+scoped.use(labelRoutes, checklist, attachments, channels, watch, report);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

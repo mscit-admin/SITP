@@ -9,6 +9,7 @@ import Board from './Board.jsx';
 import Chat from './Chat.jsx';
 import Gantt from './Gantt.jsx';
 import Members from './Members.jsx';
+import Report from './Report.jsx';
 import Schedule from './Schedule.jsx';
 import Structure from './Structure.jsx';
 import Task from './Task.jsx';
@@ -23,13 +24,13 @@ export default function Project() {
   return <Loaded state={state}>{d => <Open id={id} d={d} reload={state.reload} />}</Loaded>;
 }
 
-const ICONS = { overview: 'overview', structure: 'structure', task: 'tasks', board: 'board', gantt: 'gantt', schedule: 'schedule', members: 'members', chat: 'chat', audit: 'audit', settings: 'settings' };
+const ICONS = { overview: 'overview', structure: 'structure', task: 'tasks', board: 'board', gantt: 'gantt', schedule: 'schedule', report: 'report', members: 'members', chat: 'chat', audit: 'audit', settings: 'settings' };
 function Open({ id, d, reload }) {
   const { t, nm, lang } = useI18n();
   const p = d.project, can = x => d.permissions.includes(x);
   const ctx = { ...d, id, url: `/projects/${p.id}`, reload, can, editable: p.status !== 'archived',
     level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
-  const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ['members', 'members']] : []),
+  const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ...(can('report.export') ? [['report', 'report']] : []), ['members', 'members']] : []),
     ...(can('chat.use') ? [['chat', 'chat']] : []), ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
   const base = `/projects/${id}`, items = tabs.map(([to, l]) => ({ to: base + (to && '/' + to), label: l === 'task' ? ctx.level('task') : t(l), icon: ICONS[l], end: !to }));
   usePlace(JSON.stringify([lang, p.name_ar, p.name_en, p.code, items]), { title: nm(p), to: base, parent: { label: t('projects'), to: '/projects' }, groups: [{ items }],
@@ -46,6 +47,7 @@ function Open({ id, d, reload }) {
         {can('task.view') && <Route path="board" element={<Board p={ctx} />} />}
         {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
         {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
+        {can('report.export') && <Route path="report" element={<Report p={ctx} />} />}
         {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
         {can('chat.use') && <Route path="chat/*" element={<Chat p={ctx} />} />}
         {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}

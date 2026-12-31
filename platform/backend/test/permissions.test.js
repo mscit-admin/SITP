@@ -33,9 +33,9 @@ after(() => t.stop());
 
 test('defaults are what the roles could do before; only administrators read or change them', async () => {
   const perms = async who => (await c[who].get(A.url)).data.permissions.sort();
-  assert.deepEqual(await perms('mgr'), ['audit.view', 'channels.manage', 'chat.post', 'chat.use', 'members.manage', 'project.manage', 'project.view', 'structure.edit', 'task.approve', 'task.progress', 'task.progress.any', 'task.view', 'time.set']);
+  assert.deepEqual(await perms('mgr'), ['audit.view', 'channels.manage', 'chat.post', 'chat.use', 'members.manage', 'project.manage', 'project.view', 'report.export', 'structure.edit', 'task.approve', 'task.progress', 'task.progress.any', 'task.view', 'time.set']);
   assert.deepEqual(await perms('member'), ['chat.post', 'chat.use', 'project.view', 'task.progress', 'task.view']);
-  assert.deepEqual(await perms('observer'), ['chat.post', 'chat.use', 'project.view', 'task.view']);
+  assert.deepEqual(await perms('observer'), ['chat.post', 'chat.use', 'project.view', 'report.export', 'task.view']);
   assert.deepEqual(await perms('client'), ['project.view']);
   assert.ok((await admin.get(A.url)).data.permissions.includes('managers.appoint'));
   for (const who of ['mgr', 'member', 'client']) {
