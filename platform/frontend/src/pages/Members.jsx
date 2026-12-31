@@ -50,8 +50,8 @@ function AddMember({ p, roles, onClose, onAdded }) {
         if (!who) throw { code: 'field_required', data: { field: 'user_id' } };
         await api.post(p.url + '/members', { user_id: who.id, role }); onAdded();
       }}>
-        <Input label={t('find_user')} type="search" autoFocus value={q} onChange={v => { setQ(v); setWho(null); }} />
-        {found && <div className="pick">{found.length ? found.map(u => <label key={u.id} className="check"><input type="radio" name="who" checked={who?.id === u.id} onChange={() => setWho(u)} />{u.full_name} <bdi className="muted">{u.username}</bdi></label>) : <span className="muted">{t('no_matches')}</span>}</div>}
+        <Input label={t('find_user')} hint={t('find_by')} type="search" autoComplete="off" autoFocus value={q} onChange={v => { setQ(v); setWho(null); }} />
+        {found && <div className="pick">{found.length ? found.map(u => <label key={u.id} className="check"><input type="radio" name="who" checked={who?.id === u.id} onChange={() => setWho(u)} /><span>{u.full_name} <bdi className="muted">{u.username}</bdi>{u.about && <span className="muted small"> · <bdi>{u.about}</bdi></span>}</span></label>) : <span className="muted">{t('no_matches')}</span>}</div>}
         <Select label={t('role')} hint={t('role_hint_' + role)} value={role} onChange={setRole} options={roles.map(r => [r, t('role_' + r)])} />
       </Form>
     </Dialog>

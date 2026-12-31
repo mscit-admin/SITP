@@ -49,6 +49,29 @@ test('the last administrator stays, also when two are removed at the same moment
   admin = await t.signIn('root');
 });
 
+test('a person is found by any of their data, and only their name, job and department are shown', async () => {
+  const mk = async f => { const r = await admin.post('/users', f); assert.equal(r.status, 201, JSON.stringify(r.data)); return r.data.user; };
+  const u = await mk({ username: 'hsalem', full_name: 'هُدى أحمد سالم', email: 'huda.s@example.ly', employee_no: 'EMP-7741', phone: '+218 91-234 5678', job_title: 'محللة نظم', department: 'تقنية المعلومات' });
+  await mk({ username: 'other1', full_name: 'Omar Naser', email: 'omar.n@example.ly', phone: '٠٩٢٥٥٥٠٠٠١' });
+  assert.equal((await admin.get('/users')).data.users.find(x => x.username === 'other1').phone, '0925550001');
+  assert.equal((await admin.post('/users', { username: 'dup1', full_name: 'x', employee_no: 'emp-7741' })).data.error, 'employee_no_taken');
+  for (const phone of ['abc', '12', '+']) assert.equal((await admin.post('/users', { username: 'bad1', full_name: 'x', phone })).data.error, 'invalid_phone', phone);
+  const p = (await admin.post('/projects', { code: 'SRCH', name_ar: 'x', name_en: 'x' })).data.id;
+  const both = async q => {
+    const [a, b] = [(await admin.get(`/projects/${p}/members/candidates?q=${encodeURIComponent(q)}`)).data.users, (await admin.get(`/chat-admin/people?q=${encodeURIComponent(q)}`)).data.people].map(l => l.filter(x => ['hsalem', 'other1'].includes(x.username)).map(x => x.username));
+    assert.deepEqual(a, b, q);
+    return a.join();
+  };
+  for (const q of ['هدي', 'هدى احمد', 'سالم هدى', 'HSAL', 'huda.s', 'huda.s@example.ly', 'emp-77', '7741', '٧٧٤١', '0912345678', '+218 91 2345678', '٢٣٤٥٦٧٨', 'محلله', 'تقنية المعلومات']) assert.equal(await both(q), 'hsalem', q);
+  assert.equal(await both('omar'), 'other1');
+  for (const q of ['example.ly', '567', 'هدى عمر', '%', '__', "' OR 1=1"]) assert.equal(await both(q), '', q);
+  assert.deepEqual((await both('@example.ly')).split(',').sort(), ['hsalem', 'other1']);
+  const shown = (await admin.get('/chat-admin/people?q=7741')).data.people[0];
+  assert.deepEqual(shown, { id: u.id, username: 'hsalem', full_name: 'هُدى أحمد سالم', about: 'محللة نظم · تقنية المعلومات' });
+  assert.equal((await admin.patch('/users/' + u.id, { phone: '', employee_no: null })).status, 200);
+  assert.equal(await both('7741'), '');
+});
+
 test('commands: first administrator, catalogue import, audit check', async () => {
   const out = (await run('scripts/create-admin.js', 'boss', 'The Boss')).stdout;
   const password = /temporary password: (\S+)/.exec(out)[1];

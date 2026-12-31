@@ -27,7 +27,7 @@ r.patch('/settings', async (req, res) => {
 
 // takes_part: false for those whose only roles have no conversations (clients), whatever is set here
 r.get('/users', async (req, res) => {
-  res.json({ users: (await query(`SELECT u.id, u.username, u.full_name, u.is_system_admin, coalesce(c.access, 'normal') AS access, coalesce(c.direct, true) AS direct,
+  res.json({ users: (await query(`SELECT u.id, u.username, u.full_name, u.email, u.employee_no, u.phone, u.job_title, u.department, u.is_system_admin, coalesce(c.access, 'normal') AS access, coalesce(c.direct, true) AS direct,
       ${TAKES_PART('u')} OR coalesce(c.access, 'normal') = 'blocked' AS takes_part, (SELECT count(*)::int FROM chat_group_members g WHERE g.user_id = u.id) AS groups
     FROM users u LEFT JOIN chat_users c ON c.user_id = u.id WHERE u.is_active AND $1::int IS NULL ORDER BY u.full_name, u.id`, [null, await rolesWith('chat.use')])).rows });
 });

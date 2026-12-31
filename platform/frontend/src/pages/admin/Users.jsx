@@ -3,12 +3,11 @@ import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Check, Confirm, Copyable, Dialog, Filter, Form, Input, Loaded, ProjectStatus, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
+import { personFinder } from '../../lib/people.js';
 import { useSession } from '../../lib/session.jsx';
 import '../../styles/admin-users.css';
 
 const ROLES = ['manager', 'member', 'observer', 'client'];
-// أ إ آ = ا, ى = ي, ة = ه, and no vowel signs, so a search finds a name however it was typed
-const plain = s => (s ?? '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
 export default function Users() {
   return <Routes><Route index element={<List />} /><Route path=":id" element={<User />} /><Route path="*" element={<Navigate to="/admin/users" replace />} /></Routes>;
@@ -45,8 +44,8 @@ function List() {
   const { t, time } = useI18n();
   const state = useLoad(() => api.get('/users'), []), account = useAccount(state.reload);
   const [q, setQ] = useState(''), [active, setActive] = useState(''), [admins, setAdmins] = useState(false), [no2fa, setNo2fa] = useState(false);
-  const words = plain(q).split(/\s+/).filter(Boolean);
-  const match = u => words.every(w => plain(`${u.full_name} ${u.username} ${u.email ?? ''}`).includes(w)) && (!active || u.is_active === (active === 'active'))
+  const found = personFinder(q);
+  const match = u => found(u) && (!active || u.is_active === (active === 'active'))
     && (!admins || u.is_system_admin) && (!no2fa || !u.totp_enabled);
   return (
     <>
@@ -57,18 +56,18 @@ function List() {
         <Check label={t('only_admins')} value={admins} onChange={setAdmins} /><Check label={t('only_no_2fa')} value={no2fa} onChange={setNo2fa} />
       </div>
       <Loaded state={state}>{({ users }) => {
-        const found = users.filter(match);
-        if (!found.length) return <p className="empty muted">{t('no_users_found')}</p>;
+        const list = users.filter(match);
+        if (!list.length) return <p className="empty muted">{t('no_users_found')}</p>;
         return <><div className="table-wrap"><table className="users">
           <thead><tr><th>{t('full_name')}</th><th>{t('username')}</th><th>{t('projects')}</th><th>{t('two_factor')}</th><th>{t('last_login')}</th><th>{t('actions')}</th></tr></thead>
-          <tbody>{found.map(u => (
+          <tbody>{list.map(u => (
             <tr key={u.id} className={u.is_active ? '' : 'dim'}>
-              <td><Link to={`/admin/users/${u.id}`}><strong>{u.full_name}</strong></Link> <Marks u={u} />{u.email && <div className="muted small"><bdi>{u.email}</bdi></div>}</td>
+              <td><Link to={`/admin/users/${u.id}`}><strong>{u.full_name}</strong></Link> <Marks u={u} />{(u.job_title || u.department) && <div className="muted small"><bdi>{[u.job_title, u.department].filter(Boolean).join(' · ')}</bdi></div>}{u.email && <div className="muted small"><bdi>{u.email}</bdi></div>}</td>
               <td><bdi>{u.username}</bdi></td><td className="num">{u.projects}</td><td>{t(u.totp_enabled ? 'on' : 'off')}</td><td>{u.last_login_at ? time(u.last_login_at) : t('never')}</td>
               <td>{account.buttons(u)}</td>
             </tr>
           ))}</tbody>
-        </table></div><p className="muted small perm-note" role="status">{t('users_n', { n: found.length })}</p></>;
+        </table></div><p className="muted small perm-note" role="status">{t('users_n', { n: list.length })}</p></>;
       }}</Loaded>
       {account.dialogs}
     </>
@@ -89,6 +88,7 @@ function User() {
           <div className="head"><h1>{u.full_name}</h1><Marks u={u} /></div>
           <section className="card block"><h2>{t('user_account')}</h2>
             <dl className="user-data"><dt>{t('username')}</dt><dd><bdi>{u.username}</bdi></dd><dt>{t('email')}</dt><dd><bdi>{u.email ?? '—'}</bdi></dd>
+              <dt>{t('employee_no')}</dt><dd><bdi>{u.employee_no ?? '—'}</bdi></dd><dt>{t('phone')}</dt><dd><bdi dir="ltr">{u.phone ?? '—'}</bdi></dd><dt>{t('job_title')}</dt><dd>{u.job_title || '—'}</dd><dt>{t('department')}</dt><dd>{u.department || '—'}</dd>
               <dt>{t('last_login')}</dt><dd>{u.last_login_at ? time(u.last_login_at) : t('never')}</dd><dt>{t('two_factor')}</dt><dd>{t(u.totp_enabled ? 'on' : 'off')}</dd>
               <dt>{t('language')}</dt><dd>{u.language === 'ar' ? 'العربية' : 'English'}</dd><dt>{t('created_on')}</dt><dd>{day(u.created_at)}</dd></dl>
             {account.buttons(u)}</section>
@@ -134,7 +134,7 @@ function AddProject({ user, projects, onAdded }) {
 
 function UserForm({ user, onClose, onSaved }) {
   const { t } = useI18n();
-  const [f, set] = useState({ full_name: user.full_name ?? '', email: user.email ?? '', is_system_admin: !!user.is_system_admin, ...(user.id ? { is_active: user.is_active } : { username: '' }) });
+  const [f, set] = useState({ full_name: user.full_name ?? '', email: user.email ?? '', employee_no: user.employee_no ?? '', phone: user.phone ?? '', job_title: user.job_title ?? '', department: user.department ?? '', is_system_admin: !!user.is_system_admin, ...(user.id ? { is_active: user.is_active } : { username: '' }) });
   const on = k => v => set({ ...f, [k]: v });
   return (
     <Dialog title={user.id ? `${t('edit')}: ${user.full_name}` : t('new_user')} onClose={onClose}>
@@ -142,6 +142,12 @@ function UserForm({ user, onClose, onSaved }) {
         <Input label={t('full_name')} required value={f.full_name} onChange={on('full_name')} />
         {!user.id && <Input label={t('username')} dir="ltr" autoCapitalize="none" required value={f.username} onChange={on('username')} />}
         <Input label={`${t('email')} (${t('optional')})`} type="email" dir="ltr" value={f.email} onChange={on('email')} />
+        <div className="two-col tight">
+          <Input label={`${t('employee_no')} (${t('optional')})`} dir="ltr" maxLength={40} value={f.employee_no} onChange={on('employee_no')} />
+          <Input label={`${t('phone')} (${t('optional')})`} type="tel" dir="ltr" maxLength={40} value={f.phone} onChange={on('phone')} />
+          <Input label={`${t('job_title')} (${t('optional')})`} maxLength={100} value={f.job_title} onChange={on('job_title')} />
+          <Input label={`${t('department')} (${t('optional')})`} maxLength={100} value={f.department} onChange={on('department')} />
+        </div>
         <Check label={t('system_admin')} value={f.is_system_admin} onChange={on('is_system_admin')} />
         {user.id && <Check label={t('active')} value={f.is_active} onChange={on('is_active')} />}
       </Form>

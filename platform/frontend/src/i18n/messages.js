@@ -39,10 +39,10 @@ const ar = {
   // members
   role: 'الدور', role_admin: 'مدير النظام', role_manager: 'مدير مشروع', role_member: 'عضو', role_observer: 'مراقب', role_client: 'عميل',
   role_hint_manager: 'عادةً: يدير الهيكل والأعضاء ويعتمد المهام', role_hint_member: 'عادةً: يحدّث المهام المسندة إليه ويضيف الملاحظات', role_hint_observer: 'قراءة فقط', role_hint_client: 'يرى نسبة التقدّم العامة فقط',
-  add_member: 'إضافة عضو', find_user: 'ابحث بالاسم أو اسم المستخدم (حرفان على الأقل)', no_matches: 'لا نتائج', remove_member_ask: 'إزالة {name} من المشروع؟', remove_member_note: 'يفقد الوصول إلى المشروع فورًا. تبقى ملاحظاته وسجل عمله، وتصبح مهامه بلا مسؤول.',
+  add_member: 'إضافة عضو', find_user: 'ابحث عن شخص (حرفان على الأقل)', no_matches: 'لا نتائج', remove_member_ask: 'إزالة {name} من المشروع؟', remove_member_note: 'يفقد الوصول إلى المشروع فورًا. تبقى ملاحظاته وسجل عمله، وتصبح مهامه بلا مسؤول.',
   managers_by_admin: 'تعيين مدراء المشروع أو إزالتهم من صلاحية مدير النظام فقط.', name: 'الاسم', disabled: 'معطّل',
   // users
-  new_user: 'مستخدم جديد', username: 'اسم المستخدم', full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', system_admin: 'مدير النظام', active: 'نشط', language: 'اللغة', last_login: 'آخر دخول', never: 'لم يدخل بعد', two_factor: 'التحقق بخطوتين', paused: 'موقوف مؤقتًا',
+  new_user: 'مستخدم جديد', employee_no: 'الرقم الوظيفي', phone: 'الهاتف', job_title: 'المسمى الوظيفي', department: 'الإدارة', find_by: 'ابحث بالاسم أو اسم المستخدم أو البريد أو الرقم الوظيفي أو الهاتف أو الوظيفة أو الإدارة.', err_employee_no_taken: 'الرقم الوظيفي مستخدم لحساب آخر', err_invalid_phone: 'رقم الهاتف غير صالح', username: 'اسم المستخدم', full_name: 'الاسم الكامل', email: 'البريد الإلكتروني', system_admin: 'مدير النظام', active: 'نشط', language: 'اللغة', last_login: 'آخر دخول', never: 'لم يدخل بعد', two_factor: 'التحقق بخطوتين', paused: 'موقوف مؤقتًا',
   temp_password: 'كلمة المرور المؤقتة', temp_password_text: 'سلّمها إلى {name} بطريقة آمنة. لن تظهر مجددًا، وسيُطلب تغييرها عند أول دخول.',
   reset_password: 'تعيين كلمة مرور جديدة', reset_password_ask: 'تعيين كلمة مرور مؤقتة لـ {name}؟ ستُغلق جلساته المفتوحة.', reset_2fa: 'إلغاء التحقق بخطوتين', reset_2fa_ask: 'إلغاء التحقق بخطوتين لـ {name}؟ ستُغلق جلساته المفتوحة.',
   // profile
@@ -123,9 +123,9 @@ const en = {
   page_of: '{from}–{to} of {total}', next: 'Next', previous: 'Previous',
   role: 'Role', role_admin: 'System administrator', role_manager: 'Project manager', role_member: 'Member', role_observer: 'Observer', role_client: 'Client',
   role_hint_manager: 'Normally: manages structure and members, approves tasks', role_hint_member: 'Normally: updates the tasks assigned to them and adds notes', role_hint_observer: 'Read only', role_hint_client: 'Sees overall progress only',
-  add_member: 'Add member', find_user: 'Search by name or username (2 letters or more)', no_matches: 'No results', remove_member_ask: 'Remove {name} from the project?', remove_member_note: 'They lose access at once. Their notes and history stay. Their tasks become unassigned.',
+  add_member: 'Add member', find_user: 'Find a person (at least 2 characters)', no_matches: 'No results', remove_member_ask: 'Remove {name} from the project?', remove_member_note: 'They lose access at once. Their notes and history stay. Their tasks become unassigned.',
   managers_by_admin: 'Only system administrators appoint or remove project managers.', name: 'Name', disabled: 'Disabled',
-  new_user: 'New user', username: 'Username', full_name: 'Full name', email: 'Email', system_admin: 'System administrator', active: 'Active', language: 'Language', last_login: 'Last sign-in', never: 'Never signed in', two_factor: 'Two-step verification', paused: 'Paused',
+  new_user: 'New user', employee_no: 'Employee number', phone: 'Phone', job_title: 'Job title', department: 'Department', find_by: 'Search by name, username, email, employee number, phone, job title or department.', err_employee_no_taken: 'Another account uses this employee number', err_invalid_phone: 'Invalid phone number', username: 'Username', full_name: 'Full name', email: 'Email', system_admin: 'System administrator', active: 'Active', language: 'Language', last_login: 'Last sign-in', never: 'Never signed in', two_factor: 'Two-step verification', paused: 'Paused',
   temp_password: 'Temporary password', temp_password_text: 'Give it to {name} in a safe way. It is not shown again and must be changed at the first sign-in.',
   reset_password: 'Set a new password', reset_password_ask: 'Set a temporary password for {name}? Their open sessions end.', reset_2fa: 'Remove two-step verification', reset_2fa_ask: 'Remove two-step verification for {name}? Their open sessions end.',
   enable_2fa: 'Turn on two-step verification', disable_2fa: 'Turn off two-step verification', on: 'On', off: 'Off', codes_left: 'Recovery codes left: {n}', renew_codes: 'New recovery codes', required_by_policy: 'Required for your account.',

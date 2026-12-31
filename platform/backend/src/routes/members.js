@@ -6,6 +6,7 @@ import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { permissionsOf, ROLES } from '../services/access.js';
 import { audit } from '../services/logs.js';
+import { FOUND, search, SHOWN } from '../services/people.js';
 import { leaveProject } from '../services/groups.js';
 import { unassign } from '../services/structure.js';
 import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
@@ -30,10 +31,10 @@ r.get('/', need('task.view'), async (req, res) => {
 r.get('/candidates', need('members.manage'), async (req, res) => {
   const q = str(req.query.q, 60);
   if (q.length < 2) return res.json({ users: [] });
-  res.json({ users: (await query(`SELECT id, username, full_name FROM users u
-    WHERE is_active AND (username ILIKE $2 OR full_name ILIKE $2)
+  res.json({ users: (await query(`SELECT ${SHOWN('u')} FROM users u
+    WHERE is_active AND ${FOUND('u', '$2')}
       AND NOT EXISTS (SELECT 1 FROM project_members m WHERE m.project_id = $1 AND m.user_id = u.id)
-    ORDER BY full_name LIMIT 10`, [req.scope.projectId, '%' + q.replace(/[\\%_]/g, '\\$&') + '%'])).rows });
+    ORDER BY u.full_name, u.id LIMIT 10`, [req.scope.projectId, search(q)])).rows });
 });
 
 const lockMember = async (db, req, userId) => {

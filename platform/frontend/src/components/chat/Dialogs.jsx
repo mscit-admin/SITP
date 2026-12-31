@@ -29,7 +29,7 @@ export function NewDirect({ onClose, onDone }) {
       <Input label={t('chat_find_person')} placeholder={t('chat_type_name')} autoComplete="off" hint={t('chat_people_hint')} type="search" autoFocus maxLength={60} value={typed} onChange={setTyped} />
       {error && <p className="form-error" role="alert">{errText(error)}</p>}
       {typed.trim() && q && <Loaded state={state}>{({ people, more }) => (people.length ? <>
-        <ul className="chat-people">{people.map(p => <li key={p.id}><button type="button" className="link" disabled={busy} onClick={() => pick(p.id)}><bdi>{p.full_name}</bdi> <bdi className="muted small">@{p.username}</bdi></button></li>)}</ul>
+        <ul className="chat-people">{people.map(p => <li key={p.id}><button type="button" className="link" disabled={busy} onClick={() => pick(p.id)}><bdi>{p.full_name}</bdi> <bdi className="muted small">@{p.username}</bdi>{p.about && <span className="muted small"> · <bdi>{p.about}</bdi></span>}</button></li>)}</ul>
         {more && <p className="muted small">{t('chat_people_more', { n: people.length })}</p>}
       </> : <p className="muted">{t('chat_people_none')}</p>)}</Loaded>}
       <div className="dialog-actions"><button className="btn" onClick={onClose}>{t('cancel')}</button></div>

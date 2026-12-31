@@ -24,8 +24,15 @@ const email = (v, f) => {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw bad('invalid_email');
   return e;
 };
-const SPEC = { full_name: text(150, { required: true }), email, is_system_admin: bool, language: oneOf(['ar', 'en']) };
-const PUBLIC = `id, username, full_name, email, is_system_admin, is_active, language, must_change_password, totp_enabled,
+const orNull = check => (v, f) => (v === null || v === '' ? null : check(text(40)(v, f), f) || null);
+const employeeNo = orNull(s => s);
+const phone = orNull(s => {
+  const n = s.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660);
+  if (n && (!/^\+?[\d\s()-]+$/.test(n) || n.replace(/\D/g, '').length < 5)) throw bad('invalid_phone');
+  return n;
+});
+const SPEC = { full_name: text(150, { required: true }), email, employee_no: employeeNo, phone, job_title: text(100), department: text(100), is_system_admin: bool, language: oneOf(['ar', 'en']) };
+const PUBLIC = `id, username, full_name, email, employee_no, phone, job_title, department, is_system_admin, is_active, language, must_change_password, totp_enabled,
   locked_until > now() AS paused, last_login_at, created_at`;
 
 users.get('/', async (req, res) => {

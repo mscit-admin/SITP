@@ -27,7 +27,7 @@ export function People({ base, project, label, hint, picked, onChange, skip = []
         <Input ref={box} type="search" label={label} placeholder={t('chat_type_name')} autoComplete="off" hint={hint} maxLength={60} value={typed} onChange={setTyped} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
         {typed.trim() && q && <Loaded state={state}>{({ people, more }) => {
           const list = people.filter(p => !skip.includes(p.id) && !picked.some(x => x.id === p.id));
-          return <>{list.length ? <ul className="pick found">{list.map(p => <li key={p.id}><button type="button" className="link" onClick={() => pick(p)}><bdi>{p.full_name}</bdi> <bdi className="muted small">@{p.username}</bdi></button></li>)}</ul> : <p className="muted small">{t('grp_none_found')}</p>}
+          return <>{list.length ? <ul className="pick found">{list.map(p => <li key={p.id}><button type="button" className="link" onClick={() => pick(p)}><bdi>{p.full_name}</bdi> <bdi className="muted small">@{p.username}</bdi>{p.about && <span className="muted small"> · <bdi>{p.about}</bdi></span>}</button></li>)}</ul> : <p className="muted small">{t('grp_none_found')}</p>}
             {more && <p className="muted small">{t('grp_more')}</p>}</>;
         }}</Loaded>}
       </>}

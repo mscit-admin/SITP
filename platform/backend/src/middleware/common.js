@@ -37,7 +37,7 @@ export function accessLog(req, res, next) {
   next();
 }
 
-const PG_CONFLICTS = { users_username_key: 'username_taken', users_email_key: 'email_taken', projects_code_key: 'code_taken',
+const PG_CONFLICTS = { users_username_key: 'username_taken', users_email_key: 'email_taken', users_employee_no_key: 'employee_no_taken', projects_code_key: 'code_taken',
   project_members_pkey: 'already_member' };
 
 // eslint-disable-next-line no-unused-vars

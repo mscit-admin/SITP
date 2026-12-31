@@ -10,6 +10,7 @@ import { rolesWith } from './access.js';
 import { chatOf, chatSettings, FREE } from './chatrules.js';
 import { audit, diff } from './logs.js';
 import { mentionedNames, mentionedUsers } from './mentions.js';
+import { FOUND, search, SHOWN } from './people.js';
 
 const PAGE = 50, CATCH_UP = 200, MAX_ID = 2147483647;
 export const COUNT_MAX = 100;                            // an unread count stops here; the screen shows 99+
@@ -111,11 +112,11 @@ const directOn = async user => (await chatOf(user)).settings.direct;
 export const mayDirect = async user => (await directOn(user)) && (user.is_system_admin || !(await one({ query }, 'SELECT 1 FROM chat_users WHERE user_id = $1 AND NOT direct', [user.id])));
 // group: for a private channel, where the rules for direct messages do not count; project: only its people, for one that
 // belongs to a project (which the caller has checked)
-export async function contacts(user, search, { group = false, project = null } = {}) {
+export async function contacts(user, words, { group = false, project = null } = {}) {
   const rule = project ? `$5::int IS NOT NULL AND ${OF_PROJECT}` : group ? KNOWS : MAY_TALK(await directOn(user));
-  const rows = (await query(`SELECT u.id, u.username, u.full_name FROM users me JOIN users u ON u.id <> me.id WHERE me.id = $1 AND ${rule}
-      AND (u.full_name ILIKE $3 OR u.username ILIKE $3) ORDER BY u.full_name, u.id LIMIT $4`,
-  [user.id, await rolesWith('chat.use'), '%' + search.replace(/[\\%_]/g, '\\$&') + '%', PAGE + 1, ...(project ? [project] : [])])).rows;
+  const rows = (await query(`SELECT ${SHOWN('u')} FROM users me JOIN users u ON u.id <> me.id WHERE me.id = $1 AND ${rule}
+      AND ${FOUND('u', '$3')} ORDER BY u.full_name, u.id LIMIT $4`,
+  [user.id, await rolesWith('chat.use'), search(words), PAGE + 1, ...(project ? [project] : [])])).rows;
   return { people: rows.slice(0, PAGE), more: rows.length > PAGE };
 }
 // Someone who may not be written to answers like someone who does not exist. An existing thread opens in any case.

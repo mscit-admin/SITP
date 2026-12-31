@@ -148,7 +148,7 @@ test('direct messages: whom one may write to, and that the list shows nobody els
   assert.deepEqual([ok(await c.cust.get('/chat/unread')), ok(await c.ali.get('/chat/unread')).open], [{ unread: 0, open: false }, true]);
   await err(c.cust.post('/chat/threads', { user_id: id.root }), 404, 'user_not_found');
   await err(admin.post('/chat/threads', { user_id: id.cust }), 404, 'user_not_found');
-  assert.deepEqual(ok(await c.ali.get('/chat/people?q=SAM')).people, [{ id: id.sami, username: 'sami', full_name: 'sami name' }]);
+  assert.deepEqual(ok(await c.ali.get('/chat/people?q=SAM')).people, [{ id: id.sami, username: 'sami', full_name: 'sami name', about: '' }]);
   for (const q of ['out', 'cust', '%', '_']) assert.deepEqual(ok(await c.ali.get('/chat/people?q=' + encodeURIComponent(q))).people, []);
   const none = await c.ali.post('/chat/threads', { user_id: 999999 });
   for (const who of ['out', 'cust', 'gone', 'ali']) assert.deepEqual((({ status, data }) => ({ status, data }))(await c.ali.post('/chat/threads', { user_id: id[who] })), { status: none.status, data: none.data });
