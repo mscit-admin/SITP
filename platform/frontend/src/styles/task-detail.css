@@ -1,0 +1,19 @@
+/* Task page and checklist. Logical properties only. */
+.td-back { margin-block-end: .5rem; }
+.td-title { display: grid; gap: .4rem; margin-block-end: 1rem; } .td-title h2 { font-size: 1.35rem; margin: 0; overflow-wrap: anywhere; }
+.td-cols { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: 1rem; align-items: start; } .td-main { display: grid; gap: 1rem; min-inline-size: 0; } .td-text { margin: 0; }
+.td-side { display: grid; gap: 1rem; min-inline-size: 0; } .td-state .field:last-child { margin-block-end: 0; }
+.td-side dl { margin: 0; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr); gap: .55rem .8rem; } .td-side dd { overflow-wrap: anywhere; } .td-side .pill { font-size: 1rem; } .td-deps { display: grid; gap: .4rem; }
+.td-head { display: flex; align-items: start; justify-content: space-between; gap: .6rem; }
+
+.chk-sum { display: flex; align-items: center; gap: .4rem .8rem; flex-wrap: wrap; margin-block-end: .6rem; } .chk-sum .bar { flex: 1; max-inline-size: 16rem; }
+.chk li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .1rem .8rem; align-items: start; border-block-start: 1px solid var(--line); padding-block: .5rem; }
+.chk label { display: flex; align-items: start; gap: .6rem; cursor: pointer; overflow-wrap: anywhere; min-inline-size: 0; } .chk label span { min-inline-size: 0; } .chk label.done span { color: var(--muted); text-decoration: line-through; }
+.chk input[type=checkbox] { flex: none; inline-size: 1.2rem; block-size: 1.2rem; margin: .15rem 0 0; accent-color: var(--accent); } .chk li > small { grid-column: 1; padding-inline-start: 1.8rem; }
+.chk-acts { display: flex; gap: .3rem; } .chk-rename { grid-column: 1 / -1; display: flex; gap: .4rem; flex-wrap: wrap; } .chk-rename input { flex: 1 1 14rem; min-inline-size: 0; }
+.chk-add { display: flex; gap: .5rem; margin-block-start: .6rem; } .chk-add input { flex: 1; min-inline-size: 0; }
+@media (max-width: 760px) {
+  /* the state comes first, the facts last */
+  .td-cols { grid-template-columns: minmax(0, 1fr); } .td-side { display: contents; } .td-state { order: -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; } .td-state .field:first-child { grid-column: 1 / -1; } .td-state .field { margin: 0; } .td-state .pill { font-size: .9rem; padding-inline: .4rem; }
+  .chk li { grid-template-columns: minmax(0, 1fr); } .chk-acts { order: 1; padding-inline-start: 1.8rem; } .chk-acts .btn { min-block-size: 2.2rem; min-inline-size: 2.4rem; }
+}
