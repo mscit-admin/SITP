@@ -100,6 +100,7 @@ export const KNOWS = `me.is_active AND u.is_active AND ${TAKES_PART('me')} AND $
 // The one rule for direct messages. on: whether they are allowed at all; chat_users.direct: for one of the two.
 const MAY_TALK = on => `${on === true} AND ${KNOWS} AND NOT EXISTS (SELECT 1 FROM chat_users z JOIN users y ON y.id = z.user_id WHERE z.user_id IN (me.id, u.id) AND NOT z.direct AND NOT y.is_system_admin)`;
 const directOn = async user => (await chatOf(user)).settings.direct;
+export const mayDirect = async user => (await directOn(user)) && (user.is_system_admin || !(await one({ query }, 'SELECT 1 FROM chat_users WHERE user_id = $1 AND NOT direct', [user.id])));
 // group: for a group, where the rules for direct messages do not count
 export async function contacts(user, search, group = false) {
   const rule = group ? KNOWS : MAY_TALK(await directOn(user));

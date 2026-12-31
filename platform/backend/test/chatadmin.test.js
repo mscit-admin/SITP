@@ -86,6 +86,7 @@ test('one person: read only, blocked, without direct messages; an administrator 
   assert.equal(await closed(c.ali, thread), 'direct_off'); assert.equal(await closed(c.sami, thread), 'direct_off');
   await say(c.ali, A.ch, 'channels go on');
   assert.deepEqual(ok(await c.ali.get('/chat/people')).people, []);
+  assert.equal(ok(await c.ali.get('/chat')).may.direct, false);
   await err(admin.patch('/chat-admin/users/' + id.root2, { access: 'blocked' }), 409, 'chat_admin_free');
   const row = (await admin.get('/audit')).data.rows[0];
   assert.deepEqual([row.entity, row.label, row.new_value], ['chat_user', 'ali', { chat_access: 'normal', chat_direct: false }]);

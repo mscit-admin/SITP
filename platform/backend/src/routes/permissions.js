@@ -1,7 +1,9 @@
 // System administrators only: /api/permissions — what each project role may do. Rules and limits: services/access.js.
 import { Router } from 'express';
+import { query } from '../db/pool.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { byDefault, cell, DEFAULTS, NEEDS, PERMISSIONS, permissionsOf, ROLES } from '../services/access.js';
+import { signal } from '../services/live.js';
 import { saveSettings } from '../services/settings.js';
 import { bad, bool, parse } from '../utils/http.js';
 
@@ -25,13 +27,18 @@ const checkNeeds = async db => {
   }
 };
 
+// Open pages read again what they show of the conversations and notifications.
+const tellAll = async () => { const ids = (await query('SELECT id FROM users WHERE is_active')).rows.map(u => u.id); signal(ids, 'chat'); signal(ids, 'notifications'); };
+
 // { "member:task.approve": true, … }: only the cells that change
 r.patch('/', async (req, res) => {
   await saveSettings(req, 'permissions', DEFAULTS, parse(req.body, SPEC), { inTx: checkNeeds });
+  await tellAll();
   res.json(await matrix());
 });
 r.post('/restore-defaults', async (req, res) => {
   await saveSettings(req, 'permissions', DEFAULTS, DEFAULTS);
+  await tellAll();
   res.json(await matrix());
 });
 

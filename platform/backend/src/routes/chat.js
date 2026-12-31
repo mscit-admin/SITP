@@ -3,7 +3,7 @@
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
 import { rolesWith } from '../services/access.js';
-import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listGroups, listThreads, markRead, messageText, openGroup, openThread, page, setMuted, startThread, takesPart, totalUnread } from '../services/chat.js';
+import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listGroups, listThreads, markRead, mayDirect, messageText, openGroup, openThread, page, setMuted, startThread, takesPart, totalUnread } from '../services/chat.js';
 import { chatOf } from '../services/chatrules.js';
 import { mayCreate } from '../services/groups.js';
 import { signal } from '../services/live.js';
@@ -71,8 +71,8 @@ r.use(async (req, res, next) => {
   next();
 });
 r.get('/', async (req, res) => {
-  const [projects, threads, groups, { write, settings }, make, part] = await Promise.all([listChannels(req.user), listThreads(req.user), listGroups(req.user), chatOf(req.user), mayCreate(req.user), takesPart(req.user.id)]);
-  res.json({ projects, threads, groups, may: { groups: make, direct: write && part && settings.direct } });
+  const [projects, threads, groups, { write }, make, part, direct] = await Promise.all([listChannels(req.user), listThreads(req.user), listGroups(req.user), chatOf(req.user), mayCreate(req.user), takesPart(req.user.id), mayDirect(req.user)]);
+  res.json({ projects, threads, groups, may: { groups: make, direct: write && part && direct } });
 });
 r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), req.query.group === '1')));
 r.post('/threads', async (req, res) => {
