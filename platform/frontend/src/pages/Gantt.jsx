@@ -9,7 +9,7 @@ import { useSession } from '../lib/session.jsx';
 import { withCurrent } from './Tasks.jsx';
 
 const ZOOM = { day: 26, week: 9, month: 3 };             // pixels per day
-const ROW = 34, HEAD = 46;
+const ROW = 34, HEAD = 46, PATH = 'pmp.gantt.critical';
 const num = d => Date.parse(d + 'T00:00:00Z') / 86_400_000;
 const iso = n => new Date(n * 86_400_000).toISOString().slice(0, 10);
 
@@ -28,6 +28,10 @@ function Chart({ p, d, reload }) {
   }, [d]);
   const [zoom, setZoom] = useState(() => (span[1] - span[0] > 200 ? 'month' : span[1] - span[0] > 45 ? 'week' : 'day'));
   const [who, setWho] = useState(''), [tip, setTip] = useState(null), [form, setForm] = useState(null);
+  const [path, setPath] = useState(() => { try { return localStorage.getItem(PATH) === '1'; } catch { return false; } });
+  const flip = () => { setPath(!path); try { localStorage.setItem(PATH, path ? '' : '1'); } catch { /* private mode */ } };
+  const cp = d.critical_path, onPath = t(cp.links ? 'cp_on' : 'cp_decides');
+  const slackOf = z => (path && z.path ? (z.path.critical ? onPath : t('cp_slack', { n: z.path.slack })) : null);
   const box = useRef(null);
   const px = ZOOM[zoom], from = span[0] - 7, days = span[1] - from + 15, x = n => (n - from) * px, width = days * px;
   const edit = p.can('structure.edit') && p.editable;
@@ -57,24 +61,27 @@ function Chart({ p, d, reload }) {
 
   // out of the end of the first bar, down or up between the rows, into the start of the second
   const arrow = c => {
+    const hot = path && c.critical, end = hot ? 5 : 1;       // before the ring around the bar
     const a = by.get(c.depends_on_id), b = by.get(c.task_id), i = at.get(a.id), j = at.get(b.id);
     if (i === undefined || j === undefined) return null;
     const x1 = x(num(a.planned_due) + 1), x2 = x(start(b)), y1 = i * ROW + ROW / 2, y2 = j * ROW + ROW / 2, mid = y2 > y1 ? y2 - ROW / 2 : y2 + ROW / 2;
-    const path = x2 >= x1 + 14 ? `M${x1},${y1}H${x2 - 8}V${y2}H${x2 - 1}` : `M${x1},${y1}h6V${mid}H${x2 - 8}V${y2}H${x2 - 1}`;
-    return <path key={`${c.task_id}-${c.depends_on_id}`} className={'dep' + (c.conflict ? ' conflict' : '')} d={path} markerEnd={`url(#${c.conflict ? 'tip-bad' : 'tip'})`} />;
+    const line = x2 >= x1 + 14 ? `M${x1},${y1}H${x2 - 8}V${y2}H${x2 - end}` : `M${x1},${y1}h6V${mid}H${x2 - 8}V${y2}H${x2 - end}`;
+    return <path key={`${c.task_id}-${c.depends_on_id}`} className={'dep' + (c.conflict ? ' conflict' : '') + (hot ? ' critical' : '')} d={line} markerEnd={`url(#${c.conflict ? 'tip-bad' : hot ? 'tip-critical' : 'tip'})`} />;
   };
-  const label = z => `${nm(z, 'title')}, ${z.planned_start ? day(z.planned_start) + ' – ' : ''}${day(z.planned_due)}, ${z.percent}%, ${t('s_' + z.schedule.state)}`;
+  const label = z => `${nm(z, 'title')}, ${z.planned_start ? day(z.planned_start) + ' – ' : ''}${day(z.planned_due)}, ${z.percent}%, ${t('s_' + z.schedule.state)}${slackOf(z) ? `, ${slackOf(z)}` : ''}`;
   return (
     <>
       <div className="toolbar">
         <div className="seg" role="group" aria-label={t('zoom')}>{Object.keys(ZOOM).map(z => <button key={z} className="btn" aria-pressed={zoom === z} onClick={() => setZoom(z)}>{t('zoom_' + z)}</button>)}</div>
         <button className="btn" onClick={goToday}>{t('go_today')}</button>
+        <div className="seg"><button className="btn" aria-pressed={path} onClick={flip}>{t('cp')}</button></div>
         <Filter label={t('assignee')} value={who} onChange={setWho} options={[['me', t('mine')], ['none', t('unassigned')], ...new Map(d.tasks.filter(z => z.assignee_id).map(z => [z.assignee_id, z.assignee_name]))]} />
-        <ul className="legend push"><li><i className="g done" />{t('s_done')}</li><li><i className="g" />{t('s_on_track')}</li><li><i className="g at_risk" />{t('s_at_risk')}</li><li><i className="g overdue" />{t('s_overdue')}</li></ul>
+        <ul className="legend push"><li><i className="g done" />{t('s_done')}</li><li><i className="g" />{t('s_on_track')}</li><li><i className="g at_risk" />{t('s_at_risk')}</li><li><i className="g overdue" />{t('s_overdue')}</li>{path && cp.end && <li><i className="g critical" />{onPath}</li>}</ul>
       </div>
+      {path && <p className="g-path">{cp.end ? <><strong>{t('cp_end', { day: day(cp.end) })}</strong> {cp.links ? t('cp_n', { n: cp.critical }) : <>{t('cp_alone', { n: cp.critical })} {t('cp_link')}</>}</> : t('cp_none')}{cp.undated > 0 && <> {t('cp_undated', { n: cp.undated })}</>}</p>}
       {conflicts.length > 0 && <details className="notice block"><summary>{t('conflicts_n', { n: conflicts.length })}</summary><ul>{conflicts.slice(0, 50).map(c => <li key={`${c.task_id}-${c.depends_on_id}`}>{t('conflict_line', { task: nm(by.get(c.task_id), 'title'), before: nm(by.get(c.depends_on_id), 'title') })}</li>)}</ul></details>}
-      <div className="gantt" ref={box} tabIndex={0} aria-label={t('gantt')} style={{ '--row': ROW + 'px', '--head': HEAD + 'px' }}>
-        <div className="g-names"><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? (r.task ? <Link className="t-title plain" to={taskUrl(p.project.id, r.task.number)}>{nm(r.task, 'title')}</Link> : nm(r.milestone))}</div>)}</div>
+      <div className={'gantt' + (path && cp.end ? ' path' : '')} ref={box} tabIndex={0} aria-label={t('gantt')} style={{ '--row': ROW + 'px', '--head': HEAD + 'px' }}>
+        <div className="g-names"><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : r.task?.path?.critical ? ' critical' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? (r.task ? <Link className="t-title plain" to={taskUrl(p.project.id, r.task.number)}>{nm(r.task, 'title')}</Link> : nm(r.milestone))}</div>)}</div>
         <div className="g-time" style={{ inlineSize: width }}>
           <div className="g-head">{months.map((n, i) => ((months[i + 1] ?? from + days) - n) * px > 60 && <span key={n} className="g-month" style={{ insetInlineStart: x(n) }}>{shortDay(iso(n), true)}</span>)}
             {zoom !== 'month' && Array.from({ length: days }, (_, i) => from + i).filter(n => zoom === 'day' || new Date(n * 86_400_000).getUTCDay() === 0).map(n => <span key={n} className="g-day num" style={{ insetInlineStart: x(n), inlineSize: zoom === 'day' ? px : px * 7 }}>{Number(iso(n).slice(8))}</span>)}</div>
@@ -84,22 +91,22 @@ function Chart({ p, d, reload }) {
             {rows.map((r, i) => r.head && <i key={r.key} className="g-band" style={{ insetBlockStart: i * ROW }} />)}
             <i className="g-today" style={{ insetInlineStart: x(num(d.today)) + px / 2 }} />
             <svg width={width} height={rows.length * ROW} aria-hidden="true" style={lang === 'ar' ? { transform: 'scaleX(-1)' } : undefined}>
-              <defs>{['tip', 'tip-bad'].map(id => <marker key={id} id={id} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="6" markerHeight="6" orient="auto"><path className={id} d="M0,0L6,3L0,6z" /></marker>)}</defs>
-              {d.dependencies.map(arrow)}</svg>
+              <defs>{['tip', 'tip-bad', 'tip-critical'].map(id => <marker key={id} id={id} viewBox="0 0 6 6" refX="5" refY="3" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto"><path className={id} d="M0,0L6,3L0,6z" /></marker>)}</defs>
+              {d.dependencies.toSorted((a, b) => a.critical - b.critical).map(arrow)}</svg>
             {rows.map((r, i) => {
               if (r.head) return null;
               const z = r.task ?? r.milestone, over = { onPointerEnter: () => setTip(r.key), onPointerLeave: () => setTip(null), onFocus: () => setTip(r.key), onBlur: () => setTip(null) };
               if (r.milestone) return <span key={r.key} role="img" tabIndex={0} aria-label={`${nm(z)}, ${day(z.due_date)}`} className={'g-stone ' + z.schedule.state} style={{ insetInlineStart: x(num(z.due_date)) + px / 2 - 8, insetBlockStart: i * ROW + ROW / 2 - 8 }} {...over} />;
-              return <button key={r.key} className={`g-bar ${z.schedule.state}${edit ? '' : ' fixed'}`} aria-label={label(z)} onClick={() => edit && setForm(z)} {...over}
+              return <button key={r.key} className={`g-bar ${z.schedule.state}${edit ? '' : ' fixed'}${z.path?.critical ? ' critical' : ''}`} aria-label={label(z)} onClick={() => edit && setForm(z)} {...over}
                 style={{ insetInlineStart: x(start(z)), insetBlockStart: i * ROW + 8, inlineSize: Math.max((num(z.planned_due) - start(z) + 1) * px - 2, 6) }}><i style={{ inlineSize: z.percent + '%' }} /></button>;
             })}
             {rows.map((r, i) => {
               if (r.key !== tip) return null;
-              const z = r.task ?? r.milestone, up = i > rows.length - 5 && i > 4;
+              const z = r.task ?? r.milestone, up = i > rows.length - 7 && i > 5;
               return <div key="tip" className="g-tip" style={{ insetInlineStart: Math.min(Math.max(0, x(r.task ? start(z) : num(z.due_date))), Math.max(0, width - 270)), ...(up ? { insetBlockEnd: (rows.length - i) * ROW } : { insetBlockStart: (i + 1) * ROW }) }}>
                 <strong>{nm(z, r.task ? 'title' : 'name')}</strong>
                 {r.task && <span className="t-meta"><bdi className="code" dir="ltr">{p.project.code}-{z.number}</bdi><TypeTag value={z.type} /><Priority value={z.priority} /></span>}
-                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span></> : <span className="muted">{day(z.due_date)}</span>}
+                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}</> : <span className="muted">{day(z.due_date)}</span>}
                 <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span></div>;
             })}
           </div>

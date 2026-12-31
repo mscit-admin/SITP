@@ -3,6 +3,7 @@ import { conflict, notFound } from '../utils/http.js';
 import { stageOf } from './board.js';
 import { loadCalendar, today } from './calendar.js';
 import { columnOf, columnsOf, revisionOf } from './columns.js';
+import { criticalPath } from './critical.js';
 import { labelsByTask } from './labels.js';
 import { milestoneSchedule, taskSchedule } from './schedule.js';
 import { LIVE_TASKS } from './structure.js';
@@ -42,15 +43,16 @@ export async function planOf(db, projectId) {
   const deps = (await db.query('SELECT task_id, depends_on_id FROM task_dependencies WHERE project_id = $1', [projectId])).rows
     .filter(d => by.has(d.task_id) && by.has(d.depends_on_id))
     .map(d => ({ ...d, conflict: datesConflict(by.get(d.task_id), by.get(d.depends_on_id)) }));
+  const { tasks: slack, links, ...critical } = criticalPath(tasks, deps, cal, day);
   const mine = Map.groupBy(deps, d => d.task_id);
   const milestones = (await db.query(`SELECT id, name_ar, name_en, due_date, done_date FROM milestones
     WHERE project_id = $1 AND archived_at IS NULL ORDER BY due_date, id`, [projectId])).rows;
   return {
-    today: day, dependencies: deps, columns, columns_revision: revisionOf(columns),
+    today: day, dependencies: deps.map(d => ({ ...d, critical: links.has(d) })), critical_path: { ...critical, links: links.size }, columns, columns_revision: revisionOf(columns),
     tasks: tasks.map(({ project_id, archived_at, updated_at, board_column_id, ...t }) => {
       const before = (mine.get(t.id) ?? []).map(d => by.get(d.depends_on_id));
       const stage = stageOf(t);
-      return { ...t, labels: labels.get(t.id) ?? [], stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cal, day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
+      return { ...t, path: slack.get(t.id) ?? null, labels: labels.get(t.id) ?? [], stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cal, day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
         depends_on: before.map(b => ({ id: b.id, title_ar: b.title_ar, title_en: b.title_en })) };
     }),
     milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })),
