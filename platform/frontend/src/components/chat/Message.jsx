@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useI18n } from '../../i18n/index.jsx';
 import { MentionArea, MentionText } from '../Mentions.jsx';
-import { clock } from './shared.js';
+import { clock, useInTime } from './shared.js';
 
 // Enter sends; Shift+Enter is a new line, and Enter that ends the composition of a word belongs to the keyboard.
 // defaultPrevented: the list of suggestions has taken it.
@@ -11,10 +11,10 @@ export const onEnter = fn => e => {
   fn();
 };
 
-export default function Message({ m, own, mark, conv, people, link, onReply, onDelete, onSave, onQuote }) {
+export default function Message({ m, own, mark, conv, people, link, manage, onReply, onDelete, onSave, onQuote }) {
   const { t, time, lang, errText } = useI18n();
   const [edit, setEdit] = useState(null), [error, setError] = useState(null), [busy, setBusy] = useState(false);
-  const canDelete = own || link.manage;
+  const inTime = useInTime(m.created_at, own ? conv.change_minutes : 0), canDelete = manage || (own && inTime);
   const save = async () => {
     const text = edit.trim();
     if (!text || busy) return;
@@ -37,7 +37,7 @@ export default function Message({ m, own, mark, conv, people, link, onReply, onD
         {m.edited_at && !m.deleted && <span title={time(m.edited_at)}>{t('chat_edited')}</span>}
         {!m.deleted && !conv.closed && edit === null && <span className="msg-acts">
           <button type="button" className="link" onClick={() => onReply(m)}>{t('chat_reply')}</button>
-          {own && <button type="button" className="link" onClick={() => { setError(null); setEdit(m.text); }}>{t('edit')}</button>}
+          {own && inTime && <button type="button" className="link" onClick={() => { setError(null); setEdit(m.text); }}>{t('edit')}</button>}
           {canDelete && <button type="button" className="link" onClick={() => onDelete(m)}>{t('chat_delete')}</button>}
         </span>}
       </div>

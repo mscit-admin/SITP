@@ -2,15 +2,18 @@
 .chat { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1rem; block-size: max(24rem, calc(100dvh - var(--top, 9rem) - 1.25rem)); margin-block-end: -2.75rem; }
 .card.chat-side, .card.chat-main { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; padding: 0; overflow: hidden; }
 .chat-side > h1 { font-size: 1.2rem; padding: .8rem .9rem 0; }
-.chat-tools { display: grid; gap: .5rem; padding: .8rem .9rem; border-block-end: 1px solid var(--line); } .chat-tools input { inline-size: 100%; }
+.chat-tools { display: grid; gap: .5rem; padding: .8rem .9rem; border-block-end: 1px solid var(--line); } .chat-tools input { inline-size: 100%; } .chat-new { display: flex; flex-wrap: wrap; gap: .5rem; } .chat-new .btn { flex: auto; padding-inline: .5rem; }
 .chat-rows { flex: 1; overflow-y: auto; padding: .5rem .5rem 1rem; } .chat-rows > p, .chat-rows section > p, .chat-rows > .check { padding-inline: .5rem; } .chat-rows section { margin-block-end: .9rem; }
 .chat-group { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .2rem .5rem; } .chat-group h2 { font-size: .85rem; color: var(--muted); margin: 0; overflow-wrap: anywhere; min-inline-size: 0; } .chat-group .btn { min-inline-size: 2rem; }
 .chat-row { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; } .chat-row:hover { background: var(--bg); } .chat-row.active { background: var(--accent-soft); color: var(--accent-ink); }
 .chat-row:focus-visible, .chat-log:focus-visible { outline-offset: -2px; }
-.chat-name { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chat-row.unread .chat-name { font-weight: 700; }
+/* the name is a box of its own, so a long one loses its own end, also a Latin one in Arabic */
+.chat-name { flex: 1; min-inline-size: 0; display: flex; gap: .3em; white-space: nowrap; } .chat-name bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; } .chat-row.unread .chat-name { font-weight: 700; }
+.chat-row .tag { font-size: .72rem; padding-inline: .4rem; }
 .chat-n { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 .45rem; font-size: .8rem; font-weight: 700; line-height: 1.5; } .muted-row .chat-n { background: #e8edef; color: #43545a; }
 
 .chat-head { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem; padding: .6rem .9rem; border-block-end: 1px solid var(--line); } .chat-title { flex: 1; min-inline-size: 9rem; } .chat-title h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; } .chat-back { display: none; }
+.chat.shut { display: block; block-size: auto; margin: 0; }
 .chat-note { margin: .6rem .9rem; } .chat-error { margin: auto; }
 .chat-scroll { position: relative; flex: 1; min-block-size: 0; display: flex; }
 /* the place is kept by Conversation.jsx, the same way in every browser */

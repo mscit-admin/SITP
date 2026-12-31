@@ -20,7 +20,12 @@ export function useOverview(url) {
   const reload = useCallback(async () => {
     const n = ++run.current;
     try { const data = await api.get(url); if (n === run.current) set({ data, error: null }); }
-    catch (error) { if (n === run.current) set(s => (s.data && !(error.status >= 400 && error.status < 429) ? s : { data: null, error })); }
+    catch (e) {
+      let error = e;
+      // the channels of a project only say "no permission"; the conversations of everybody say why
+      if (e.status === 403 && !e.data?.reason) error = await api.get('/chat').then(() => e, x => (x.status === 403 ? x : e));
+      if (n === run.current) set(s => (s.data && !(error.status >= 400 && error.status < 429) ? s : { data: null, error }));
+    }
   }, [url]);
   const soon = useSoon(reload);
   useEffect(() => { reload(); }, [reload]);
@@ -38,6 +43,20 @@ export function useWide() {
   const q = '(min-width: 761px)', [wide, set] = useState(() => matchMedia(q).matches);
   useEffect(() => { const m = matchMedia(q), on = () => set(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on); }, []);
   return wide;
+}
+
+// The people who can be mentioned: `url` answers with { people }, or for a group with its { members }. A reload that fails keeps the last ones.
+export function usePeople(url) {
+  const [people, set] = useState([]);
+  const read = useSoon(() => url && api.get(url).then(r => set(r.people ?? r.members.filter(m => m.takes_part)), () => {}), 3000);
+  useEffect(() => { read(); }, [url, read]);
+  return [people, read];
+}
+// Whether what was written at `at` can still be changed; says so again when the time is over. minutes 0: always.
+export function useInTime(at, minutes) {
+  const left = minutes ? new Date(at).getTime() + minutes * 60_000 - Date.now() : Infinity, [, again] = useState(0), open = left > 0;
+  useEffect(() => { if (!open || !minutes) return; const id = setTimeout(() => again(n => n + 1), left + 50); return () => clearTimeout(id); }, [at, minutes, open]);        // eslint-disable-line react-hooks/exhaustive-deps
+  return open;
 }
 export const count = n => (n > 99 ? '99+' : n);
 export const clock = (d, lang) => new Date(d).toLocaleTimeString(lang === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { hour: '2-digit', minute: '2-digit' });

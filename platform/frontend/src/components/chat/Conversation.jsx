@@ -2,25 +2,26 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
-import { Confirm, useLoad, useToast } from '../ui.jsx';
+import { Confirm, useToast } from '../ui.jsx';
 import Composer from './Composer.jsx';
 import Message from './Message.jsx';
-import { dayOf } from './shared.js';
+import { dayOf, usePeople } from './shared.js';
 import { useMessages } from './useMessages.js';
 
 const NEAR = 60, GAP = 10 * 60_000;                      // pixels from the end that count as "at the end"; a pause that begins a new block
 
-// One open conversation. where: { url, key: { channel_id } | { thread_id }, code, projectId, manage }.
+// One open conversation. where: { url, key: { channel_id } | { thread_id } | { group_id }, people: who can be mentioned (an address), code, projectId, manage }.
 // Mount it with a key of the conversation; `target` may change while it is open. children(conv): the head.
-export default function Conversation({ where, name, target, children }) {
+// onGone: the conversation is not there for this person any more; without it the page says so here.
+export default function Conversation({ where, name, target, onGone, children }) {
   const { t, errText, day } = useI18n(), { user } = useSession(), { attempt } = useToast();
   const box = useRef(null), scroll = useRef(null), stick = useRef(true), before = useRef(null), read = useRef(0), away = useRef(false);
   const [line, setLine] = useState(null), [news, setNews] = useState(false), [end, setEnd] = useState(true), [mark, setMark] = useState(null), [quiet, setQuiet] = useState(true);
   const [reply, setReply] = useState(null), [ask, setAsk] = useState(null);
   const [field, id] = Object.entries(where.key)[0];
-  const people = useLoad(() => (where.projectId ? api.get(`/projects/${where.projectId}/channels/people`) : Promise.resolve({ people: [] })), [where.projectId]).data?.people ?? [];
+  const [people, readPeople] = usePeople(where.people);
 
-  const { state, error, stale, open, catchUp, loadOlder, loadNewer, replace, refresh } = useMessages({ url: where.url, isMine: d => d[field] === id, scroll, onNews: added => {
+  const { state, error, stale, open, catchUp, loadOlder, loadNewer, replace, refresh } = useMessages({ url: where.url, isMine: d => d[field] === id, scroll, onOther: readPeople, onNews: added => {
     const others = added.filter(m => m.user_id !== user.id);
     // the line stands above the first message that came while nobody was looking
     if (document.hidden && !away.current && others.length) { away.current = true; setLine(others[0].id); }
@@ -105,7 +106,10 @@ export default function Conversation({ where, name, target, children }) {
   };
   const change = async (m, text) => replace(await api.patch(`${where.url}/messages/${m.id}`, { text }));
 
-  if (error) return <div className="empty chat-error" role="alert"><p>{[403, 404].includes(error.status) ? t('chat_no_access') : errText(error)}</p>{![403, 404].includes(error.status) && <button className="btn" onClick={() => quietly(open(target))}>{t('retry')}</button>}</div>;
+  const gone = !!onGone && error?.status === 404;
+  useEffect(() => { if (gone) onGone(); }, [gone]);        // eslint-disable-line react-hooks/exhaustive-deps
+  if (gone) return null;
+  if (error) return <div className="empty chat-error" role="alert"><p>{[403, 404].includes(error.status) && !error.data?.reason ? t('chat_no_access') : errText(error)}</p>{![403, 404].includes(error.status) && <button className="btn" onClick={() => quietly(open(target))}>{t('retry')}</button>}</div>;
   if (!state) return <p className="empty muted">{t('loading')}</p>;
   const { rows, older, newer, conv } = state;
   const label = d => { const k = dayOf(d), now = new Date(); if (k === now.toDateString()) return t('chat_today'); now.setDate(now.getDate() - 1); return k === now.toDateString() ? t('chat_yesterday') : day(d); };
@@ -126,7 +130,7 @@ export default function Conversation({ where, name, target, children }) {
                 {first && <p className="chat-day"><span>{label(m.created_at)}</span></p>}
                 {fresh && <p className="chat-line"><span>{t('chat_new_line')}</span></p>}
                 {head && <p className={'chat-who' + (own ? ' own' : '')}>{own ? t('chat_you') : <bdi title={'@' + m.username}>{m.full_name}</bdi>}</p>}
-                <Message m={m} own={own} mark={mark === m.id} conv={conv} people={people} link={where} onReply={x => setReply({ m: x })} onDelete={setAsk} onSave={text => change(m, text)} onQuote={quote} />
+                <Message m={m} own={own} mark={mark === m.id} conv={conv} people={people} link={where} manage={where.manage ?? conv.manage} onReply={x => setReply({ m: x })} onDelete={setAsk} onSave={text => change(m, text)} onQuote={quote} />
               </Fragment>
             );
           })}
