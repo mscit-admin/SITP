@@ -1,4 +1,5 @@
-// Conversations: the channels of a project, direct messages between two people, and groups (services/groups.js). All keep their messages in one
+// Conversations: public channels (everyone in the project), private channels (chosen members; `group` in the code,
+// services/groups.js), and direct messages between two people. All keep their messages in one
 // table; a `conv` object names the conversation and has passed the access check of openChannel, openThread or openGroup.
 //   Unread: messages of others after chat_reads.last_id that are not deleted. A member who has not read a channel yet starts
 //   when they were added to the project (project_members.added_at), so earlier history never counts. An administrator who
@@ -43,7 +44,11 @@ const MY_CHANNELS = `FROM channels c JOIN projects p ON p.id = c.project_id
   WHERE ($2 OR pm.role = ANY($3))`;
 const MY_THREADS = `FROM direct_threads d LEFT JOIN chat_reads r ON r.user_id = $1 AND r.thread_id = d.id`;
 
-const MY_GROUPS = `FROM chat_group_members gm JOIN chat_groups g ON g.id = gm.group_id LEFT JOIN chat_reads r ON r.user_id = $1 AND r.group_id = g.id WHERE gm.user_id = $1`;
+// SQL: user `u` has the access to the project of private channel `g` that it needs, if it has one; roles: a parameter
+export const IN_PROJECT = (admin, userId, roles) => `(g.project_id IS NULL OR ${admin} OR EXISTS (SELECT 1 FROM project_members k WHERE k.project_id = g.project_id AND k.user_id = ${userId} AND k.role = ANY(${roles})))`;
+// the same parameters as MY_CHANNELS
+const MY_GROUPS = `FROM chat_group_members gm JOIN chat_groups g ON g.id = gm.group_id LEFT JOIN projects p ON p.id = g.project_id
+  LEFT JOIN chat_reads r ON r.user_id = $1 AND r.group_id = g.id WHERE gm.user_id = $1 AND ${IN_PROJECT('$2', '$1', '$3')}`;
 
 // The number on the badge: without muted and archived conversations.
 export async function totalUnread(user) {
@@ -51,7 +56,7 @@ export async function totalUnread(user) {
   return (await counting(db => one(db, `SELECT (SELECT coalesce(sum(${CHANNEL_UNREAD}), 0)::int ${MY_CHANNELS}
       AND c.archived_at IS NULL AND p.status <> 'archived' AND NOT coalesce(r.muted, false))
     + (SELECT coalesce(sum(${THREAD_UNREAD}), 0)::int ${MY_THREADS} WHERE $1 IN (d.user_a, d.user_b) AND NOT coalesce(r.muted, false))
-    + (SELECT coalesce(sum(${GROUP_UNREAD}), 0)::int ${MY_GROUPS} AND g.archived_at IS NULL AND NOT coalesce(r.muted, false)) AS n`, p))).n;
+    + (SELECT coalesce(sum(${GROUP_UNREAD}), 0)::int ${MY_GROUPS} AND g.archived_at IS NULL AND p.status IS DISTINCT FROM 'archived' AND NOT coalesce(r.muted, false)) AS n`, p))).n;
 }
 
 // → projects with the channels the person may read; one project when projectId is given
@@ -70,10 +75,11 @@ export async function listChannels(user, projectId = null) {
   }
   return [...projects.values()];
 }
-export const listGroups = async user => (!(await takesPart(user.id)) ? [] : (await counting(db => db.query(`SELECT g.id, g.name, g.post, g.archived_at IS NOT NULL AS archived, gm.is_owner AS manage, coalesce(r.muted, false) AS muted,
-    CASE WHEN g.archived_at IS NULL THEN ${GROUP_UNREAD} ELSE 0 END AS unread,
+// projectId: only those of one project
+export const listGroups = async (user, projectId = null) => (!(await takesPart(user.id)) ? [] : (await counting(async db => db.query(`SELECT g.id, g.project_id, g.name, g.post, g.archived_at IS NOT NULL AS archived, gm.is_owner AS manage, coalesce(r.muted, false) AS muted,
+    CASE WHEN g.archived_at IS NULL AND p.status IS DISTINCT FROM 'archived' THEN ${GROUP_UNREAD} ELSE 0 END AS unread,
     coalesce((SELECT x.created_at FROM messages x WHERE x.group_id = g.id AND x.id > gm.from_id ORDER BY x.id DESC LIMIT 1), gm.joined_at) AS last_at
-  ${MY_GROUPS} ORDER BY (g.archived_at IS NOT NULL), last_at DESC, g.id DESC`, [user.id]))).rows);
+  ${MY_GROUPS} AND ($4::int IS NULL OR g.project_id = $4) ORDER BY (g.archived_at IS NOT NULL), lower(g.name), g.id`, [user.id, user.is_system_admin, await rolesWith('chat.use'), projectId]))).rows);
 // A thread nobody has written in yet is not listed.
 export const listThreads = async user => (await counting(db => db.query(`SELECT d.id, o.full_name, o.username, coalesce(r.muted, false) AS muted, ${THREAD_UNREAD} AS unread, l.created_at AS last_at
   ${MY_THREADS} JOIN users o ON o.id = CASE WHEN d.user_a = $1 THEN d.user_b ELSE d.user_a END
@@ -97,16 +103,19 @@ export const takesPart = async (userId, db = { query }) => (await one(db, `SELEC
 export const KNOWS = `me.is_active AND u.is_active AND ${TAKES_PART('me')} AND ${TAKES_PART('u')} AND (me.is_system_admin OR u.is_system_admin OR EXISTS (
   SELECT 1 FROM project_members a JOIN project_members b ON b.project_id = a.project_id JOIN projects p ON p.id = a.project_id
   WHERE a.user_id = me.id AND b.user_id = u.id AND a.role = ANY($2) AND b.role = ANY($2) AND p.status <> 'archived'))`;
+// u may be a member of a private channel of project $5
+const OF_PROJECT = `u.is_active AND ${FREE('u')} AND (u.is_system_admin OR EXISTS (SELECT 1 FROM project_members k WHERE k.project_id = $5 AND k.user_id = u.id AND k.role = ANY($2)))`;
 // The one rule for direct messages. on: whether they are allowed at all; chat_users.direct: for one of the two.
 const MAY_TALK = on => `${on === true} AND ${KNOWS} AND NOT EXISTS (SELECT 1 FROM chat_users z JOIN users y ON y.id = z.user_id WHERE z.user_id IN (me.id, u.id) AND NOT z.direct AND NOT y.is_system_admin)`;
 const directOn = async user => (await chatOf(user)).settings.direct;
 export const mayDirect = async user => (await directOn(user)) && (user.is_system_admin || !(await one({ query }, 'SELECT 1 FROM chat_users WHERE user_id = $1 AND NOT direct', [user.id])));
-// group: for a group, where the rules for direct messages do not count
-export async function contacts(user, search, group = false) {
-  const rule = group ? KNOWS : MAY_TALK(await directOn(user));
+// group: for a private channel, where the rules for direct messages do not count; project: only its people, for one that
+// belongs to a project (which the caller has checked)
+export async function contacts(user, search, { group = false, project = null } = {}) {
+  const rule = project ? `$5::int IS NOT NULL AND ${OF_PROJECT}` : group ? KNOWS : MAY_TALK(await directOn(user));
   const rows = (await query(`SELECT u.id, u.username, u.full_name FROM users me JOIN users u ON u.id <> me.id WHERE me.id = $1 AND ${rule}
       AND (u.full_name ILIKE $3 OR u.username ILIKE $3) ORDER BY u.full_name, u.id LIMIT $4`,
-  [user.id, await rolesWith('chat.use'), '%' + search.replace(/[\\%_]/g, '\\$&') + '%', PAGE + 1])).rows;
+  [user.id, await rolesWith('chat.use'), '%' + search.replace(/[\\%_]/g, '\\$&') + '%', PAGE + 1, ...(project ? [project] : [])])).rows;
   return { people: rows.slice(0, PAGE), more: rows.length > PAGE };
 }
 // Someone who may not be written to answers like someone who does not exist. An existing thread opens in any case.
@@ -147,13 +156,14 @@ export async function openThread(db, user, id, { lock = false } = {}) {
 }
 // Its members only: a system administrator manages every group (services/groups.js) but reads those they are a member of.
 export async function openGroup(db, user, id, { lock = false } = {}) {
-  const g = await one(db, `SELECT g.name, g.post, g.archived_at, gm.is_owner, gm.from_id FROM chat_groups g JOIN chat_group_members gm ON gm.group_id = g.id AND gm.user_id = $2
-    WHERE g.id = $1 ${lock ? LOCK + ' OF g' : ''}`, [id, user.id]);
+  const g = await one(db, `SELECT g.name, g.post, g.archived_at, g.project_id, p.code, p.status = 'archived' AS project_archived, gm.is_owner, gm.from_id FROM chat_groups g JOIN chat_group_members gm ON gm.group_id = g.id AND gm.user_id = $2
+      LEFT JOIN projects p ON p.id = g.project_id
+    WHERE g.id = $1 AND ${IN_PROJECT('$3', '$2', '$4')} ${lock ? LOCK + ' OF g' : ''}`, [id, user.id, user.is_system_admin, await rolesWith('chat.use')]);
   if (!g || !(await takesPart(user.id, db))) throw notFound('group_not_found');
   const { write, settings: { change_minutes: minutes } } = await chatOf(user);
-  const closed = g.archived_at ? 'group_archived' : !write ? 'chat_read_only' : g.post === 'managers' && !g.is_owner ? 'group_managers_only' : null;
+  const closed = g.project_archived ? 'project_archived' : g.archived_at ? 'group_archived' : !write ? 'chat_read_only' : g.post === 'managers' && !g.is_owner ? 'group_managers_only' : null;
   return { projectId: null, id, key: { group_id: id }, col: 'group_id', name: g.name, closed, manage: g.is_owner, minutes, from: g.from_id,
-    show: { id, name: g.name, post: g.post, archived: !!g.archived_at, manage: g.is_owner, closed, change_minutes: minutes } };
+    show: { id, name: g.name, post: g.post, archived: !!g.archived_at, project_id: g.project_id, code: g.code, manage: g.is_owner, closed, change_minutes: minutes } };
 }
 // $1 the project (none for a direct thread), $2 the conversation
 const inConv = (conv, a = 'x') => (conv.projectId ? `${a}.project_id = $1 AND ${a}.channel_id = $2` : `${a}.project_id IS NOT DISTINCT FROM $1 AND ${a}.${conv.col} = $2${conv.from ? ` AND ${a}.id > ${Number(conv.from)}` : ''}`);
@@ -197,7 +207,7 @@ export async function page(user, conv, { before, after, around }) {
 }
 
 // Everyone who may read the conversation, for the signal after a change.
-export const groupPeople = async (db, id) => (await db.query(`SELECT u.id FROM chat_group_members gm JOIN users u ON u.id = gm.user_id WHERE gm.group_id = $1 AND u.is_active AND ${TAKES_PART('u')}`, [id, await rolesWith('chat.use')])).rows.map(u => u.id);
+export const groupPeople = async (db, id) => (await db.query(`SELECT u.id FROM chat_group_members gm JOIN chat_groups g ON g.id = gm.group_id JOIN users u ON u.id = gm.user_id WHERE gm.group_id = $1 AND u.is_active AND ${TAKES_PART('u')} AND ${IN_PROJECT('u.is_system_admin', 'u.id', '$2')}`, [id, await rolesWith('chat.use')])).rows.map(u => u.id);
 export const audience = async (db, conv) => (conv.col === 'group_id' ? groupPeople(db, conv.id) : null) ?? conv.people ?? (await db.query(`SELECT u.id ${READERS}`, [conv.projectId, await rolesWith('chat.use')])).rows.map(u => u.id);
 
 // ---- writing: inside a transaction, with a conv opened with `lock` ----
@@ -272,9 +282,9 @@ const free = async (db, projectId, name, exceptId = 0) => {
 };
 // the index of the database decides when two people take one name at the same moment
 const taken = e => { throw e.constraint === 'channels_name_key' ? conflict('channel_name_taken') : e; };
-export async function addChannel(db, projectId, user, name) {
+export async function addChannel(db, projectId, user, name, post = 'all') {
   await free(db, projectId, name);
-  return one(db, 'INSERT INTO channels(project_id, name, created_by) VALUES ($1,$2,$3) RETURNING id, name', [projectId, name, user.id]).catch(taken);
+  return one(db, 'INSERT INTO channels(project_id, name, created_by, post) VALUES ($1,$2,$3,$4) RETURNING id, name, post', [projectId, name, user.id, post]).catch(taken);
 }
 const lockChannel = async (db, projectId, id, { general = false } = {}) => {
   const c = await one(db, 'SELECT id, name, is_general, post, archived_at FROM channels WHERE project_id = $1 AND id = $2 FOR UPDATE', [projectId, id]);

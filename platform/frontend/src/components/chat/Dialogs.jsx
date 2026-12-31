@@ -3,16 +3,16 @@ import { useI18n } from '../../i18n/index.jsx';
 import { api, qs } from '../../lib/api.js';
 import { Dialog, Form, Input, Loaded, Select, useLoad } from '../ui.jsx';
 
-// A new channel in `project`, or the name of `channel` and who writes in it. The general channel keeps its name.
+// The name of a public channel of `project` and who writes in it. The general channel keeps its name.
 export function ChannelForm({ project, channel, onClose, onDone }) {
-  const { t, nm } = useI18n(), [name, setName] = useState(channel?.name ?? ''), [post, setPost] = useState(channel?.post), url = `/projects/${project.id}/channels`;
+  const { t } = useI18n(), [name, setName] = useState(channel.name), [post, setPost] = useState(channel.post), url = `/projects/${project.id}/channels`;
   // only what was changed here: somebody else may have changed the rest meanwhile
   const save = () => { const b = { ...(name.trim() !== channel.name ? { name } : {}), ...(post !== channel.post ? { post } : {}) }; return Object.keys(b).length ? api.patch(`${url}/${channel.id}`, b) : channel; };
   return (
-    <Dialog title={channel ? t('chat_rename') : t('chat_new_channel_in', { name: nm(project) })} onClose={onClose}>
-      <Form onCancel={onClose} onSubmit={async () => onDone(await (channel ? save() : api.post(url, { name })))}>
-        {!channel?.is_general && <Input label={t('chat_channel_name')} hint={t('chat_channel_hint')} required autoFocus maxLength={80} value={name} onChange={setName} />}
-        {channel && <Select label={t('field_post')} hint={t('chat_post_hint')} value={post} onChange={setPost} options={[['all', t('chat_post_all')], ['managers', t('chat_post_managers')]]} />}
+    <Dialog title={t('chat_rename')} onClose={onClose}>
+      <Form onCancel={onClose} onSubmit={async () => onDone(await save())}>
+        {!channel.is_general && <Input label={t('chat_channel_name')} hint={t('chat_channel_hint')} required autoFocus maxLength={80} value={name} onChange={setName} />}
+        <Select label={t('field_post')} hint={t('chat_post_hint')} value={post} onChange={setPost} options={[['all', t('chat_post_all')], ['managers', t('chat_post_managers')]]} />
       </Form>
     </Dialog>
   );

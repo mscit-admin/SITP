@@ -5,11 +5,10 @@ import { Loaded, Tag } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import '../../styles/admin-chat.css';
 import Channels from './chat/Channels.jsx';
-import Groups from './chat/Groups.jsx';
 import People from './chat/People.jsx';
 import Rules from './chat/Rules.jsx';
 
-const TABS = [['', 'cadm_rules', Rules], ['users', 'cadm_users', People], ['channels', 'cadm_channels', Channels], ['groups', 'cadm_groups', Groups]];
+const TABS = [['', 'cadm_rules', Rules], ['users', 'cadm_users', People], ['channels', 'cadm_channels', Channels]];
 const NONE = { settings: {}, cells: {} };
 
 // The administration of conversations, /admin/chat. It works while they are turned off.
@@ -26,6 +25,7 @@ export default function Chat() {
           {!settings.enabled && <p className="notice" role="status">{t('cadm_is_off')}</p>}
           <Routes>
             {TABS.map(([p, , Tab]) => <Route key={p} {...(p ? { path: p } : { index: true })} element={<Tab settings={settings} reload={state.reload} edits={edits} setEdits={setEdits} />} />)}
+            <Route path="groups" element={<Navigate to="/admin/chat/channels" replace />} />
             <Route path="*" element={<Navigate to="/admin/chat" replace />} />
           </Routes>
         </>

@@ -6,6 +6,7 @@ import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { permissionsOf, ROLES } from '../services/access.js';
 import { audit } from '../services/logs.js';
+import { leaveProject } from '../services/groups.js';
 import { unassign } from '../services/structure.js';
 import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
 
@@ -65,6 +66,7 @@ export const removeMember = (req, userId) => projectTx(req, async db => {
   const m = await lockMember(db, req, userId);
   await mayHandle(req, userId, m.role);
   const n = await unassign(db, req.scope.projectId, userId);
+  await leaveProject(db, req.scope.projectId, userId);
   await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId]);
   await record(db, req, 'remove', userId, m.username, { before: { role: m.role, ...(n ? { unassigned_tasks: n } : {}) } });
 });

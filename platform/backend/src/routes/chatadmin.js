@@ -53,11 +53,11 @@ r.get('/channels', async (req, res) => {
       ${STATS('x.project_id = c.project_id AND x.channel_id = c.id')} FROM channels c JOIN projects p ON p.id = c.project_id ORDER BY (p.status = 'archived'), p.code, c.is_general DESC, lower(c.name), c.id`)).rows });
 });
 r.get('/groups', async (req, res) => {
-  res.json({ groups: (await query(`SELECT g.id, g.name, g.post, g.archived_at IS NOT NULL AS archived, g.created_at, (SELECT count(*)::int FROM chat_group_members m WHERE m.group_id = g.id) AS members,
+  res.json({ groups: (await query(`SELECT g.id, g.name, g.post, g.archived_at IS NOT NULL AS archived, g.created_at, g.project_id, p.code, p.name_ar, p.name_en, coalesce(p.status = 'archived', false) AS project_archived, (SELECT count(*)::int FROM chat_group_members m WHERE m.group_id = g.id) AS members,
       (SELECT coalesce(json_agg(u.full_name ORDER BY u.full_name), '[]') FROM chat_group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = g.id AND m.is_owner) AS owners,
-      ${STATS('x.group_id = g.id')} FROM chat_groups g ORDER BY (g.archived_at IS NOT NULL), lower(g.name), g.id`)).rows });
+      ${STATS('x.group_id = g.id')} FROM chat_groups g LEFT JOIN projects p ON p.id = g.project_id ORDER BY (g.archived_at IS NOT NULL), lower(g.name), g.id`)).rows });
 });
-r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), true)));
+r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), { group: true, project: req.query.project === undefined ? null : idParam(req.query.project) })));
 groupRoutes(r);
 
 export default r;

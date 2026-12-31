@@ -1,4 +1,4 @@
-// The routes that manage groups, the same for their owners (/api/chat) and for system administrators (/api/chat-admin).
+// The routes that manage private channels, the same for their owners (/api/chat) and for system administrators (/api/chat-admin).
 import { tx } from '../db/pool.js';
 import { rolesWith } from '../services/access.js';
 import { channelName, groupPeople } from '../services/chat.js';
@@ -18,8 +18,8 @@ export function groupRoutes(r) {
     return { id: g.id, name: g.name };
   };
   r.post('/groups', async (req, res) => {
-    const b = parse(req.body, { ...FIELDS, members: ids, ...(req.user.is_system_admin ? { owner: id } : {}) }, { required: ['name'] });
-    if (!(await mayCreate(req.user))) throw forbidden({ reason: 'no_groups' });
+    const b = parse(req.body, { ...FIELDS, members: ids, project_id: (v, f) => (v === null ? null : id(v, f)), ...(req.user.is_system_admin ? { owner: id } : {}) }, { required: ['name'] });
+    if (!(await mayCreate(req.user, b.project_id))) throw forbidden({ reason: 'no_groups' });
     res.status(201).json(await changing(req, db => createGroup(db, req, b)));
   });
   r.get('/groups/:id', async (req, res) => res.json(await groupDetail(req.user, idParam(req.params.id))));

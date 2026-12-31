@@ -198,6 +198,52 @@ test('a member who becomes a client or is blocked loses the group; mentions ther
   assert.equal((await db('SELECT count(*)::int AS n FROM chat_group_members WHERE group_id = $1 AND is_owner', [g.id]))[0].n, 1);
 });
 
+test('a private channel in a project: its people only, and it goes the way of the project', async () => {
+  const P = await project('PV', { mgr: 'manager', ali: 'member', sami: 'member', cust: 'client' }), Q = await project('QQ', { mgr: 'manager' });
+  const make = (who, b) => who.post('/chat/groups', { name: 'خاصة', project_id: P.id, ...b });
+  await err(make(c.out), 404, 'project_not_found'); await err(make(c.cust), 404, 'project_not_found');
+  await err(make(c.ali), 403, 'no_groups');
+  for (const who of ['obs', 'cust', 'out']) await err(make(c.mgr, { members: [id[who]] }), 404, 'user_not_found');
+  // whoever manages channels makes private ones too, whatever the rule for others
+  await set({ groups_by: 'admins' });
+  const g = ok(await make(c.mgr, { members: [id.ali, id.sami], post: 'all' }), 201).id, url = '/chat/groups/' + g;
+  await err(c.mgr.post('/chat/groups', { name: 'x' }), 403, 'no_groups');
+  assert.deepEqual(ok(await c.mgr.get('/chat/people?project=' + P.id)).people.map(p => p.username).sort(), ['ali', 'root', 'root2', 'sami']);
+  await err(c.ali.get('/chat/people?project=' + Q.id), 404, 'project_not_found');
+  assert.deepEqual(ok(await c.ali.get(P.url + '/channels')).groups.map(x => [x.id, x.project_id, x.manage]), [[g, P.id, false]]);
+  assert.deepEqual(ok(await c.mgr.get(Q.url + '/channels')).groups, []);
+  assert.equal(ok(await c.ali.get(url + '/messages')).conversation.code, 'PV');
+  assert.deepEqual(ok(await admin.get(P.url + '/channels')).groups, [], 'an administrator who is not a member does not see it there');
+  await say(c.mgr, url, 'before @ali');
+  assert.ok((await news(c.ali)).includes('group_mention'));
+
+  // leaving the project ends it for good; coming back does not open what was written meanwhile
+  ok(await c.mgr.del(`${P.url}/members/${id.ali}`));
+  await err(c.ali.get(url + '/messages'), 404, 'group_not_found');
+  ok(await c.mgr.post(P.url + '/members', { user_id: id.ali, role: 'member' }), 201);
+  await err(c.ali.get(url + '/messages'), 404, 'group_not_found');
+  ok(await c.mgr.post(url + '/members', { user_ids: [id.ali] }));
+  assert.deepEqual(await texts(c.ali, url), []);
+  // the only owner leaves the project: another member takes over
+  ok(await admin.del(`${P.url}/members/${id.mgr}`));
+  assert.equal((await db('SELECT count(*)::int AS n FROM chat_group_members WHERE group_id = $1 AND is_owner', [g]))[0].n, 1);
+  // a role without conversations closes it, an archived project makes it read-only
+  ok(await admin.patch(`${P.url}/members/${id.ali}`, { role: 'client' }));
+  await err(c.ali.get(url + '/messages'), 404, 'group_not_found');
+  assert.equal(ok(await c.sami.get(url)).members.find(m => m.username === 'ali').takes_part, false);
+  ok(await admin.patch(P.url, { status: 'archived' }));
+  assert.equal(await closed(c.sami, url), 'project_archived');
+  await err(c.sami.post(url + '/messages', { text: 'x' }), 409, 'project_archived');
+  const row = ok(await admin.get('/chat-admin/groups')).groups.find(x => x.id === g);
+  assert.deepEqual([row.code, row.project_archived], ['PV', true]);
+});
+
+test('a public channel can be made for announcements at once', async () => {
+  const ch = ok(await c.mgr.post(A.url + '/channels', { name: 'أخبار', post: 'managers' }), 201).id;
+  assert.equal(await closed(c.ali, `${A.url}/channels/${ch}`), 'channel_managers_only');
+  assert.equal((await c.mgr.post(A.url + '/channels', { name: 'z', post: 'x' })).status, 400);
+});
+
 test('signals of a group reach its members only', async () => {
   const g = await group(c.mgr, 'إشارات', ['ali']), got = {};
   for (const u of ['ali', 'sami', 'root']) { got[u] = ''; const res = await fetch(t.base + '/me/live', { headers: { cookie: (u === 'root' ? admin : c[u]).cookie() } }), dec = new TextDecoder(); (async () => { for await (const b of res.body) got[u] += dec.decode(b); })().catch(() => {}); }

@@ -19,9 +19,10 @@ const VISIBLE = `FROM notifications n
   LEFT JOIN project_members m ON m.project_id = n.project_id AND m.user_id = n.user_id
   LEFT JOIN messages h ON n.kind = 'group_mention' AND h.id = n.entity_id AND h.deleted_at IS NULL
   LEFT JOIN chat_group_members gm ON gm.group_id = h.group_id AND gm.user_id = n.user_id AND h.id > gm.from_id
-  LEFT JOIN chat_groups gr ON gr.id = gm.group_id
   JOIN users u ON u.id = n.user_id AND (n.kind = 'group_mention' OR p.id IS NOT NULL) AND (u.is_system_admin OR n.kind = 'group_mention' OR CASE WHEN ${TALK} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
-  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind <> 'chat_mention' AND t.project_id = n.project_id AND t.id = n.entity_id AND (t.archived_at IS NULL OR ${TALK})
+  LEFT JOIN chat_groups gr ON gr.id = gm.group_id AND (gr.project_id IS NULL OR EXISTS (SELECT 1 FROM projects gp LEFT JOIN project_members k ON k.project_id = gp.id AND k.user_id = n.user_id
+    WHERE gp.id = gr.project_id AND gp.status <> 'archived' AND (u.is_system_admin OR k.role = ANY($3))))
+  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind NOT IN ('chat_mention', 'group_mention') AND t.project_id = n.project_id AND t.id = n.entity_id AND (t.archived_at IS NULL OR ${TALK})
   LEFT JOIN milestones s ON n.kind LIKE 'milestone%' AND s.project_id = n.project_id AND s.id = n.entity_id AND s.archived_at IS NULL
   LEFT JOIN messages g ON n.kind = 'chat_mention' AND g.project_id = n.project_id AND g.id = n.entity_id AND g.deleted_at IS NULL
   LEFT JOIN channels c ON c.project_id = g.project_id AND c.id = g.channel_id

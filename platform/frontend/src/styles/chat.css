@@ -41,3 +41,5 @@
   .chat { grid-template-columns: minmax(0, 1fr); } .chat.open .chat-side, .chat:not(.open) .chat-main { display: none; }
   .chat-back { display: inline; flex-basis: 100%; } .chat-keys { display: none; } .msg { max-inline-size: 94%; } .chat-row { padding-block: .55rem; }
 }
+.chat-lock { display: inline-flex; vertical-align: middle; color: var(--muted); }
+.kinds { display: grid; gap: .5rem; border: 0; padding: 0; } .kinds legend { margin-block-end: .3rem; } .kind { display: flex; gap: .6rem; align-items: flex-start; border: 1px solid var(--line); border-radius: 6px; padding: .5rem .7rem; cursor: pointer; } .kind.on { border-color: var(--accent); background: var(--accent-soft); } .kind small { display: block; } .kind input { margin-block-start: .4rem; accent-color: var(--accent); }

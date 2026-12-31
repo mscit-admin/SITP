@@ -74,7 +74,11 @@ r.get('/', async (req, res) => {
   const [projects, threads, groups, { write }, make, part, direct] = await Promise.all([listChannels(req.user), listThreads(req.user), listGroups(req.user), chatOf(req.user), mayCreate(req.user), takesPart(req.user.id), mayDirect(req.user)]);
   res.json({ projects, threads, groups, may: { groups: make, direct: write && part && direct } });
 });
-r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), req.query.group === '1')));
+r.get('/people', async (req, res) => {
+  const project = req.query.project === undefined ? null : idParam(req.query.project);
+  if (project) await mayCreate(req.user, project);       // 404 for a project that is not theirs
+  res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), { group: req.query.group === '1', project }));
+});
 r.post('/threads', async (req, res) => {
   const b = parse(req.body, { user_id: id }, { required: ['user_id'] });
   res.json(await startThread(req.user, b.user_id));

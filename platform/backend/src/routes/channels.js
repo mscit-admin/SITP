@@ -1,8 +1,9 @@
 // /api/projects/:projectId — the channels of the project and their messages. Behind projectScope (middleware/scope.js).
 import { Router } from 'express';
 import { need, projectTx } from '../middleware/scope.js';
-import { addChannel, archiveChannel, audience, changeChannel, channelName, channelPeople, listChannels, openChannel } from '../services/chat.js';
+import { addChannel, archiveChannel, audience, changeChannel, channelName, channelPeople, listChannels, listGroups, openChannel } from '../services/chat.js';
 import { signal } from '../services/live.js';
+import { mayCreate } from '../services/groups.js';
 import { audit } from '../services/logs.js';
 import { idParam, oneOf, parse } from '../utils/http.js';
 import { messageRoutes } from './chat.js';
@@ -11,7 +12,8 @@ const r = Router();
 const use = need('chat.use'), manage = [use, need('channels.manage')];
 const NAME = { name: channelName }, FIELDS = { ...NAME, post: oneOf(['all', 'managers']) };
 
-r.get('/channels', use, async (req, res) => res.json({ projects: await listChannels(req.user, req.scope.projectId), threads: [] }));
+r.get('/channels', use, async (req, res) => res.json({ projects: await listChannels(req.user, req.scope.projectId), groups: await listGroups(req.user, req.scope.projectId), threads: [],
+  may: { groups: await mayCreate(req.user), direct: false } }));
 r.get('/channels/people', use, async (req, res) => res.json({ people: await channelPeople(req.scope.projectId) }));
 
 // fn(db, projectId) → { channel, action, change }; no change: nothing to record or to tell
@@ -27,8 +29,8 @@ const changing = async (req, fn) => {
   return { id: channel.id, name: channel.name };
 };
 r.post('/channels', ...manage, async (req, res) => {
-  const b = parse(req.body, NAME, { required: ['name'] });
-  res.status(201).json(await changing(req, async (db, projectId) => ({ channel: await addChannel(db, projectId, req.user, b.name), action: 'create' })));
+  const b = parse(req.body, FIELDS, { required: ['name'] });
+  res.status(201).json(await changing(req, async (db, projectId) => ({ channel: await addChannel(db, projectId, req.user, b.name, b.post), action: 'create', change: b.post === 'managers' ? { after: { post: b.post } } : {} })));
 });
 r.patch('/channels/:channelId', ...manage, async (req, res) => {
   const id = idParam(req.params.channelId), fields = parse(req.body, FIELDS);
