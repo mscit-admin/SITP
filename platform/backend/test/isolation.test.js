@@ -155,7 +155,7 @@ test('several managers per project, several projects per manager; only administr
 
 test('platform administration is closed to project managers', async () => {
   const c = people['a1-mgr'];
-  for (const [m, p, b] of [['GET', '/users'], ['POST', '/users', { username: 'x1', full_name: 'x' }], ['PATCH', `/users/${B.mgr}`, { is_system_admin: true }],
+  for (const [m, p, b] of [['GET', '/users'], ['POST', '/users', { username: 'x1', full_name: 'x' }], ['POST', '/users/import/check', { users: [{ row: 2, username: 'x1', full_name: 'x' }] }], ['POST', `/users/import/projects/${A.id}`, { users: [{ row: 2, username: 'x1', full_name: 'x' }], batch: 'x'.repeat(24), role: 'member' }], ['POST', '/users/import/invite', { user_ids: [B.mgr] }], ['PATCH', `/users/${B.mgr}`, { is_system_admin: true }],
     ['POST', `/users/${B.mgr}/reset-password`, {}], ['GET', '/audit'], ['GET', '/audit/verify'], ['POST', '/projects', { code: 'ZZ', name_ar: 'x', name_en: 'x' }]]) {
     assert.equal((await c.call(m, p, b)).status, 403, m + p);
   }

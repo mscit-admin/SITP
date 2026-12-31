@@ -15,7 +15,7 @@ import { addMember, removeMember, role, setRole } from './members.js';
 const users = Router();
 users.use(requireAdmin);
 
-const username = (v, f) => {
+export const username = (v, f) => {
   const u = text(50, { required: true })(v, f).toLowerCase();
   if (!/^[a-z0-9][a-z0-9._-]+$/.test(u)) throw bad('invalid_username');
   return u;
@@ -33,8 +33,8 @@ const phone = orNull(s => {
   if (n && (!/^\+?[\d\s()-]+$/.test(n) || n.replace(/\D/g, '').length < 5)) throw bad('invalid_phone');
   return n;
 });
-const SPEC = { full_name: text(150, { required: true }), email, employee_no: employeeNo, phone, job_title: text(100), department: text(100), is_system_admin: bool, language: oneOf(['ar', 'en']) };
-const PUBLIC = `id, username, full_name, email, employee_no, phone, job_title, department, is_system_admin, is_active, language, must_change_password, totp_enabled,
+export const SPEC = { full_name: text(150, { required: true }), email, employee_no: employeeNo, phone, job_title: text(100), department: text(100), is_system_admin: bool, language: oneOf(['ar', 'en']) };
+export const PUBLIC = `id, username, full_name, email, employee_no, phone, job_title, department, is_system_admin, is_active, language, must_change_password, totp_enabled,
   locked_until > now() AS paused, last_login_at, created_at`;
 
 users.get('/', async (req, res) => {

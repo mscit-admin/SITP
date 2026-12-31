@@ -14,7 +14,7 @@ import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/ht
 const r = Router();
 // Nobody gives, changes or takes away a role that may do more than they may themselves, nor touches their own membership:
 // whoever holds members.manage cannot gain rights through it, however the permissions are set.
-async function mayHandle(req, userId, ...roles) {
+export async function mayHandle(req, userId, ...roles) {
   if (roles.includes('manager') && !req.scope.can('managers.appoint')) throw forbidden({ permission: 'managers.appoint' });
   if (req.scope.role === 'admin') return;
   if (userId === req.user.id) throw forbidden({ reason: 'own_membership' });
@@ -48,12 +48,14 @@ const record = (db, req, action, userId, label, change) =>
 
 export async function addMember(req, userId, role) {
   await mayHandle(req, userId, role);
-  await projectTx(req, async db => {
-    const u = (await db.query('SELECT id, username FROM users WHERE id = $1 AND is_active', [userId])).rows[0];
-    if (!u) throw notFound('user_not_found');
-    await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, role]);
-    await record(db, req, 'create', u.id, u.username, { after: { role } });
-  });
+  await projectTx(req, db => enrol(db, req, userId, role));
+}
+// The change itself, for a caller that has asked mayHandle and is inside projectTx (routes/userimport.js).
+export async function enrol(db, req, userId, role) {
+  const u = (await db.query('SELECT id, username FROM users WHERE id = $1 AND is_active', [userId])).rows[0];
+  if (!u) throw notFound('user_not_found');
+  await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, role]);
+  await record(db, req, 'create', u.id, u.username, { after: { role } });
 }
 export const setRole = (req, userId, role) => projectTx(req, async db => {
   const m = await lockMember(db, req, userId);

@@ -20,6 +20,7 @@ import permissions from './routes/permissions.js';
 import projects from './routes/projects.js';
 import security from './routes/security.js';
 import system from './routes/system.js';
+import userImport from './routes/userimport.js';
 import users from './routes/users.js';
 import { notFound } from './utils/http.js';
 
@@ -49,6 +50,7 @@ export function createApp() {
   api.use('/chat', chat);
   api.use('/chat-admin', chatAdmin);
   api.use('/calendar', calendar);
+  api.use('/users/import', userImport);
   api.use('/users', users);
   api.use('/audit', auditRoutes);
   api.use('/permissions', permissions);
