@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ColumnsForm from '../components/ColumnsForm.jsx';
+import { Labels, MoreFilters, numberIn, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Bar, Confirm, Dialog, Filter, Form, Input, Loaded, Pct, Schedule, Waiting, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -36,19 +37,25 @@ export default function Board({ p }) {
   const people = d => [...new Map(d.tasks.filter(x => x.assignee_id).map(x => [x.assignee_id, x.assignee_name]))];
   const components = p.groups.filter(g => !g.archived_at).flatMap(g => g.components.filter(c => !c.archived_at).map(c => [c.id, `${nm(g)} › ${nm(c)}`]));
   const comp = new Map(p.groups.flatMap(g => g.components.map(c => [c.id, nm(c)])));
-  const q = get('q').trim().toLowerCase(), who = get('assignee');
-  const match = x => (!get('component') || x.component_id === Number(get('component'))) && (!q || (x.title_ar + ' ' + x.title_en).toLowerCase().includes(q)) &&
+  const labels = d => [...new Map(d.tasks.flatMap(x => x.labels.map(l => [l.id, l.name])))].sort((a, b) => a[1].localeCompare(b[1]));
+  const q = get('q').trim().toLowerCase(), who = get('assignee'), number = numberIn(q, p.project.code);
+  const match = x => (!get('component') || x.component_id === Number(get('component'))) && (!q || (x.title_ar + ' ' + x.title_en).toLowerCase().includes(q) || x.number === number) &&
+    (!get('priority') || x.priority === get('priority')) && (!get('type') || x.type === get('type')) && (!get('label') || x.labels.some(l => l.id === Number(get('label')))) &&
     (!who || (who === 'none' ? !x.assignee_id : x.assignee_id === (who === 'me' ? user.id : Number(who))));
   return (
     <Loaded state={state}>{d => {
       const tasks = d.tasks.filter(match).sort((a, b) => (a.planned_due ?? '9') < (b.planned_due ?? '9') ? -1 : (a.planned_due ?? '9') > (b.planned_due ?? '9') ? 1 : 0);
       return (
         <>
-          <div className="toolbar">
+          <div className="toolbar fields">
             <input type="search" aria-label={t('search')} placeholder={t('search')} value={get('q')} onChange={e => set('q')(e.target.value)} />
             <Filter label={p.level('component')} value={get('component')} onChange={set('component')} options={components} />
             <Filter label={t('assignee')} value={who} onChange={set('assignee')} options={[['me', t('mine')], ['none', t('unassigned')], ...people(d)]} />
-            {p.editable && p.can('project.manage') && <button className="btn push" onClick={() => setColumns(true)}>{t('edit_columns')}</button>}
+            <MoreFilters active={['priority', 'type', 'label'].filter(get).length} end={p.editable && p.can('project.manage') && <button className="btn push" onClick={() => setColumns(true)}>{t('edit_columns')}</button>}>
+              <Filter label={t('priority')} value={get('priority')} onChange={set('priority')} options={priorityOptions(t)} />
+              <Filter label={t('type')} value={get('type')} onChange={set('type')} options={typeOptions(t)} />
+              <Filter label={t('label')} value={get('label')} onChange={set('label')} options={labels(d)} />
+            </MoreFilters>
           </div>
           <div className="board" style={{ '--n': d.columns.length }}>{d.columns.map(c => {
             const s = c.key, mine = tasks.filter(x => x.column === s), limit = shown[s] ?? STEP, target = drag && mayEnter(drag, c);
@@ -62,7 +69,8 @@ export default function Board({ p }) {
                   return (
                     <li key={x.id} className={'tcard' + (on ? ' can' : '') + (drag?.id === x.id ? ' dim' : '')} draggable={on}
                       onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(x.id)); setDrag(x); }} onDragEnd={() => { setDrag(null); setOver(null); }}>
-                      <strong>{name}</strong><span className="muted small">{comp.get(x.component_id)}</span>
+                      <span className="t-meta"><TaskKey code={p.project.code} number={x.number} projectId={p.project.id} /><TypeTag value={x.type} /><Priority value={x.priority} /></span>
+                      <Link className="t-title" draggable={false} to={taskUrl(p.project.id, x.number)}>{name}</Link><Labels items={x.labels} /><span className="muted small">{comp.get(x.component_id)}</span>
                       <span className="row between small"><span>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</span><Pct value={x.percent} /></span>
                       <Bar value={x.percent} label={t('percent')} />
                       {(x.planned_due || x.waiting > 0) && <span className="row small">{x.planned_due && <>{day(x.planned_due)} {['overdue', 'at_risk'].includes(x.schedule.state) && <Schedule s={{ ...x.schedule, late: 0, remaining: null }} />}</>}<Waiting n={x.waiting} /></span>}

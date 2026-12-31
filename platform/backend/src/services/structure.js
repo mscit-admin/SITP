@@ -2,6 +2,7 @@
 // id of another project behaves like an id that does not exist. test/isolation.test.js checks both.
 import { conflict, notFound } from '../utils/http.js';
 import { loadCalendar, today } from './calendar.js';
+import { TASK_LABELS } from './labels.js';
 import { diff } from './logs.js';
 import { rollUp } from './progress.js';
 import { milestoneSchedule, projectSchedule, taskSchedule } from './schedule.js';
@@ -94,6 +95,9 @@ export async function update(db, projectId, level, id, fields, { version, prepar
   return { row, change };
 }
 
+// A change of what belongs to a locked task but is stored beside it → the new version
+export const touch = async (db, projectId, id) => (await one(db, 'UPDATE tasks SET version = version + 1, updated_at = now() WHERE project_id = $1 AND id = $2 RETURNING version', [projectId, id])).version;
+
 // Nothing is deleted: archiving hides an item (and all below it) from lists and progress, restoring brings it back.
 export async function setArchived(db, projectId, level, id, archived) {
   const { table, key } = LEVELS[level];
@@ -110,7 +114,14 @@ const TASK_FROM = `FROM tasks t
   JOIN components c ON c.project_id = t.project_id AND c.id = t.component_id
   JOIN groups g ON g.project_id = c.project_id AND g.id = c.group_id`;
 
-export async function listTasks(db, projectId, { number, componentId, groupId, search, testStatus, reviewStatus, assigneeId, schedule, archived, limit, offset }) {
+export const PRIORITIES = ['urgent', 'high', 'normal', 'low'], TYPES = ['task', 'feature', 'bug', 'improvement'];
+// "ERP-125", "erp-125" or "125", also in Arabic digits → 125; null: not a number of this project
+export function numberIn(search, code) {
+  const [, prefix, n] = /^(?:(.+)-)?(\d{1,9})$/.exec(search.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)) ?? [];
+  return n && (prefix === undefined || prefix.toUpperCase() === code) ? Number(n) : null;
+}
+
+export async function listTasks(db, projectId, { number, componentId, groupId, search, code, testStatus, reviewStatus, priority, type, labelId, assigneeId, schedule, archived, sort, limit, offset }) {
   const cal = await loadCalendar(db), day = today();
   const where = ['t.project_id = $1'], p = [projectId];
   const add = (sql, v) => { p.push(v); where.push(sql.replaceAll('?', '$' + p.length)); };
@@ -119,11 +130,14 @@ export async function listTasks(db, projectId, { number, componentId, groupId, s
   if (groupId) add('c.group_id = ?', groupId);
   if (testStatus) add('t.test_status = ?', testStatus);
   if (reviewStatus) add('t.review_status = ?', reviewStatus);
+  if (priority) add('t.priority = ?', priority);
+  if (type) add('t.type = ?', type);
+  if (labelId) add('EXISTS (SELECT 1 FROM task_labels f WHERE f.project_id = t.project_id AND f.task_id = t.id AND f.label_id = ?)', labelId);
   if (assigneeId) add('t.assignee_id = ?', assigneeId);
   if (assigneeId === 0) where.push('t.assignee_id IS NULL');
   // the state is computed in one place (services/schedule.js), so it is a filter on ids here
   if (schedule) add('t.id = ANY(?)', (await openTasks(db, projectId)).filter(t => taskSchedule(t, cal, day).state === schedule).map(t => t.id));
-  if (search) add('(t.title_ar ILIKE ? OR t.title_en ILIKE ?)', '%' + search.replace(/[\\%_]/g, '\\$&') + '%');
+  if (search) add(`(t.title_ar ILIKE ? OR t.title_en ILIKE ? OR t.number = ${numberIn(search, code) ?? 0})`, '%' + search.replace(/[\\%_]/g, '\\$&') + '%');   // numbers start at 1
   if (!archived) where.push('t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL');
   const cond = where.join(' AND ');
   const total = (await one(db, `SELECT count(*)::int AS n ${TASK_FROM} WHERE ${cond}`, p)).n;
@@ -133,10 +147,10 @@ export async function listTasks(db, projectId, { number, componentId, groupId, s
         FROM task_dependencies d JOIN tasks b ON b.project_id = d.project_id AND b.id = d.depends_on_id AND b.archived_at IS NULL
           JOIN components bc ON bc.project_id = b.project_id AND bc.id = b.component_id AND bc.archived_at IS NULL
           JOIN groups bg ON bg.project_id = bc.project_id AND bg.id = bc.group_id AND bg.archived_at IS NULL
-        WHERE d.project_id = t.project_id AND d.task_id = t.id) AS depends_on,
+        WHERE d.project_id = t.project_id AND d.task_id = t.id) AS depends_on, ${TASK_LABELS},
       (SELECT count(*)::int FROM task_notes n WHERE n.project_id = t.project_id AND n.task_id = t.id) AS notes
-    ${TASK_FROM} WHERE ${cond} ORDER BY g.sort, g.id, c.sort, c.id, t.sort, t.id
-    LIMIT $${p.length + 1} OFFSET $${p.length + 2}`, [...p, limit, offset])).rows;
+    ${TASK_FROM} WHERE ${cond} ORDER BY ${sort === 'priority' ? 'array_position($' + (p.length + 3) + '::text[], t.priority), t.planned_due NULLS LAST, t.id' : 'g.sort, g.id, c.sort, c.id, t.sort, t.id'}
+    LIMIT $${p.length + 1} OFFSET $${p.length + 2}`, [...p, limit, offset, ...(sort === 'priority' ? [PRIORITIES] : [])])).rows;
   return { total, tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) };
 }
 const openTasks = async (db, projectId) => (await db.query(`SELECT t.id, t.component_id, t.weight, t.percent, t.planned_start, t.planned_due,

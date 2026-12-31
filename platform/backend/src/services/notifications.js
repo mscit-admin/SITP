@@ -2,6 +2,7 @@
 // left the project, or an archived item, shows nothing.
 import { query, tx } from '../db/pool.js';
 import { loadCalendar, today } from './calendar.js';
+import { TASK_LABELS } from './labels.js';
 import { milestoneSchedule, SOON, taskSchedule } from './schedule.js';
 import { LIVE_TASKS, trees } from './structure.js';
 
@@ -15,7 +16,7 @@ const VISIBLE = `FROM notifications n
 
 export const unreadCount = async userId => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, [userId])).rows[0].n;
 export const listNotifications = async userId => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
-    n.project_id, p.name_ar AS project_ar, p.name_en AS project_en, t.component_id,
+    n.project_id, p.name_ar AS project_ar, p.name_en AS project_en, p.code AS project_code, t.component_id, t.number, t.priority, t.type, ${TASK_LABELS},
     coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ORDER BY n.id DESC LIMIT 100`, [userId])).rows;
 
 export const notifyAssigned = (db, { projectId, taskId, userId }) =>
