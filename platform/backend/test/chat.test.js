@@ -64,7 +64,7 @@ test('every project has a general channel; who has chat.use reads and writes, a 
   for (const [method, body] of [['GET'], ['PATCH', { text: 'x' }], ['DELETE']]) await err(c.out.call(method, `${B.ch}/messages/${m.id}`, body), 404, 'message_not_found');
   await err(c.out.get(`${B.ch}/messages?around=${m.id}`), 404, 'message_not_found');
   await err(c.out.post(B.ch + '/messages', { text: 'x', reply_to: m.id }), 404, 'message_not_found');
-  assert.deepEqual([ok(await c.cust.get('/chat')), await badge(c.cust)], [{ projects: [], threads: [] }, 0]);
+  assert.deepEqual([ok(await c.cust.get('/chat')), await badge(c.cust)], [{ projects: [], threads: [], groups: [], may: { groups: false, direct: false } }, 0]);
   assert.equal((await t.client().get('/chat')).status, 401);
   assert.deepEqual(ok(await c.obs.get(A.url + '/channels/people')).people.map(p => p.username).sort(), ['ali', 'mgr', 'obs', 'root', 'sami']);
   assert.deepEqual(Object.keys(ok(await c.obs.get(A.url + '/channels/people')).people[0]).sort(), ['full_name', 'username']);
@@ -75,7 +75,7 @@ test('losing the permission, becoming a client, leaving and a disabled account a
   const P = await project('PP', { ali: 'member', sami: 'member' });
   await say(c.ali, P.ch, 'x');
   assert.equal((await channel(c.sami, P.general)).unread, 1);
-  ok(await admin.patch('/permissions', { 'member:chat.use': false }));
+  ok(await admin.patch('/permissions', { 'member:chat.use': false, 'member:chat.post': false }));
   await err(c.sami.get(P.ch + '/messages'), 403, 'forbidden');
   assert.equal(await channel(c.sami, P.general), undefined);
   assert.ok(!(await contacts(c.sami)).includes('ali'));
@@ -214,7 +214,7 @@ test('writing in a direct thread needs a shared project and two active people; r
   ok(await admin.patch(`${P.url}/members/${id.kim}`, { role: 'observer' }));
   await say(c.kim, d, 'two'); await say(c.pat, d, 'three');
   await db('DELETE FROM messages WHERE thread_id = $1 AND id > $2', [d.split('/').pop(), m.id]);
-  ok(await admin.patch('/permissions', { 'observer:chat.use': false }));
+  ok(await admin.patch('/permissions', { 'observer:chat.use': false, 'observer:chat.post': false }));
   await closed('direct_no_project');
   ok(await admin.post('/permissions/restore-defaults'));
   ok(await admin.patch('/users/' + id.kim, { is_active: false }));

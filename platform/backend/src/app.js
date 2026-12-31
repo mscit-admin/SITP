@@ -12,6 +12,7 @@ import auth from './routes/auth.js';
 import branding from './routes/branding.js';
 import calendar from './routes/calendar.js';
 import chat from './routes/chat.js';
+import chatAdmin from './routes/chatadmin.js';
 import me from './routes/me.js';
 import permissions from './routes/permissions.js';
 import projects from './routes/projects.js';
@@ -44,6 +45,7 @@ export function createApp() {
   api.use('/projects', projects);
   api.use('/me', me);
   api.use('/chat', chat);
+  api.use('/chat-admin', chatAdmin);
   api.use('/calendar', calendar);
   api.use('/users', users);
   api.use('/audit', auditRoutes);

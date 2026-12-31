@@ -22,8 +22,8 @@ r.get('/tasks', async (req, res) => {
 
 r.get('/live', openStream);
 
-r.get('/notifications', async (req, res) => res.json({ rows: await listNotifications(req.user.id, { unread: req.query.unread === '1' }) }));
-r.get('/notifications/count', async (req, res) => res.json({ unread: await unreadCount(req.user.id) }));
+r.get('/notifications', async (req, res) => res.json({ rows: await listNotifications(req.user, { unread: req.query.unread === '1' }) }));
+r.get('/notifications/count', async (req, res) => res.json({ unread: await unreadCount(req.user) }));
 // up_to: everything up to this one; ids: these. What arrived since the person looked stays unread.
 r.post('/notifications/read', async (req, res) => {
   const upTo = Number.isInteger(req.body?.up_to) ? Math.max(0, Math.min(req.body.up_to, 2147483647)) : 0;

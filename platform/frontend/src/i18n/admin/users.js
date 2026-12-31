@@ -5,12 +5,12 @@ const cells = (roles, perms) => Object.fromEntries(ROLES.flatMap((r, i) => Objec
 const permsAr = {
   'project.view': 'رؤية المشروع ونسبة تقدّمه', 'task.view': 'رؤية المهام والأعضاء والجدول الزمني', 'task.progress': 'تحديث مهامه وكتابة الملاحظات', 'task.progress.any': 'تحديث كل المهام',
   'task.approve': 'اعتماد المهام', 'structure.edit': 'تعديل الهيكل والمهام وإسنادها', 'time.set': 'إدارة المعالم', 'members.manage': 'إدارة الأعضاء', 'project.manage': 'إعدادات المشروع',
-  'audit.view': 'رؤية سجل المشروع', 'chat.use': 'استخدام المحادثات', 'managers.appoint': 'تعيين مدراء المشروع وإزالتهم',
+  'audit.view': 'رؤية سجل المشروع', 'chat.use': 'قراءة المحادثات', 'chat.post': 'الكتابة في القنوات', 'channels.manage': 'إدارة القنوات', 'managers.appoint': 'تعيين مدراء المشروع وإزالتهم',
 };
 const permsEn = {
   'project.view': 'See the project and its progress', 'task.view': 'See tasks, members and schedule', 'task.progress': 'Update own tasks and write notes', 'task.progress.any': 'Update every task',
   'task.approve': 'Approve tasks', 'structure.edit': 'Edit and assign tasks and structure', 'time.set': 'Manage milestones', 'members.manage': 'Manage members', 'project.manage': 'Project settings',
-  'audit.view': 'See the project audit', 'chat.use': 'Use the conversations', 'managers.appoint': 'Appoint and remove project managers',
+  'audit.view': 'See the project audit', 'chat.use': 'Read conversations', 'chat.post': 'Write in channels', 'channels.manage': 'Manage channels', 'managers.appoint': 'Appoint and remove project managers',
 };
 const prefix = (p, o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [p + k, v]));
 

@@ -5,6 +5,7 @@ import Announcements from './Announcements.jsx';
 import Audit from './Audit.jsx';
 import Branding from './Branding.jsx';
 import Calendar from './Calendar.jsx';
+import Chat from './Chat.jsx';
 import Permissions from './Permissions.jsx';
 import Security from './Security.jsx';
 import Sessions from './Sessions.jsx';
@@ -13,7 +14,7 @@ import Users from './Users.jsx';
 
 const SECTIONS = [
   ['people', [['users', Users], ['permissions', Permissions]]],
-  ['platform', [['branding', Branding], ['announcements', Announcements], ['calendar', Calendar]]],
+  ['platform', [['branding', Branding], ['chat', Chat], ['announcements', Announcements], ['calendar', Calendar]]],
   ['control', [['audit', Audit], ['security', Security], ['sessions', Sessions], ['system', System]]],
 ];
 

@@ -3,9 +3,12 @@
 import { Router } from 'express';
 import { query, tx } from '../db/pool.js';
 import { rolesWith } from '../services/access.js';
-import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listThreads, markRead, messageText, openThread, page, setMuted, startThread, takesPart, totalUnread } from '../services/chat.js';
+import { addMessage, audience, contacts, deleteMessage, editMessage, getMessage, listChannels, listGroups, listThreads, markRead, messageText, openGroup, openThread, page, setMuted, startThread, takesPart, totalUnread } from '../services/chat.js';
+import { chatOf } from '../services/chatrules.js';
+import { mayCreate } from '../services/groups.js';
 import { signal } from '../services/live.js';
-import { bool, id, idParam, parse, str } from '../utils/http.js';
+import { bool, forbidden, id, idParam, parse, str } from '../utils/http.js';
+import { groupRoutes } from './groups.js';
 
 // The routes of the messages of a conversation, the same for a channel and a direct thread.
 //   open(req, db, options) → conv; change(req, fn): a transaction for a change
@@ -56,12 +59,22 @@ export function messageRoutes(r, url, { guards = [], open, change }) {
 }
 
 const r = Router();
-r.get('/', async (req, res) => {
-  const [projects, threads] = await Promise.all([listChannels(req.user), listThreads(req.user)]);
-  res.json({ projects, threads });
+// open: whether the page has a use for them
+r.get('/unread', async (req, res) => {
+  const open = (await chatOf(req.user)).open && await takesPart(req.user.id);
+  res.json({ unread: open ? await totalUnread(req.user) : 0, open });
 });
-r.get('/unread', async (req, res) => res.json({ unread: await totalUnread(req.user), open: await takesPart(req.user.id) }));       // open: whether the page has a use for them
-r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''))));
+r.use(async (req, res, next) => {
+  // someone who no longer takes part (now a client) still reads their earlier direct messages
+  const { open, settings } = await chatOf(req.user);
+  if (!open) throw forbidden({ reason: !settings.enabled ? 'chat_off' : 'chat_closed' });
+  next();
+});
+r.get('/', async (req, res) => {
+  const [projects, threads, groups, { write, settings }, make, part] = await Promise.all([listChannels(req.user), listThreads(req.user), listGroups(req.user), chatOf(req.user), mayCreate(req.user), takesPart(req.user.id)]);
+  res.json({ projects, threads, groups, may: { groups: make, direct: write && part && settings.direct } });
+});
+r.get('/people', async (req, res) => res.json(await contacts(req.user, str(req.query.q, 60).replaceAll('\0', ''), req.query.group === '1')));
 r.post('/threads', async (req, res) => {
   const b = parse(req.body, { user_id: id }, { required: ['user_id'] });
   res.json(await startThread(req.user, b.user_id));
@@ -69,5 +82,7 @@ r.post('/threads', async (req, res) => {
 messageRoutes(r, '/threads/:threadId', { open: (req, db, o) => openThread(db, req.user, idParam(req.params.threadId), o),
   // the permissions are read before the transaction takes its connection; projectScope does that for a channel
   change: async (req, fn) => { await rolesWith('chat.use'); return tx(fn); } });
+messageRoutes(r, '/groups/:groupId', { open: (req, db, o) => openGroup(db, req.user, idParam(req.params.groupId), o), change: async (req, fn) => { await rolesWith('chat.use'); return tx(fn); } });
+groupRoutes(r);
 
 export default r;

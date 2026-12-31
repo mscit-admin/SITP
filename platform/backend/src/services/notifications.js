@@ -2,32 +2,38 @@
 // left the project shows nothing, nor does a date or an assignment of an archived item.
 import { query, tx } from '../db/pool.js';
 import { rolesWith } from './access.js';
+import { chatOf } from './chatrules.js';
 import { loadCalendar, today } from './calendar.js';
 import { TASK_LABELS } from './labels.js';
+import { takesPart } from './chat.js';
 import { signal } from './live.js';
 import { milestoneSchedule, SOON, taskSchedule } from './schedule.js';
 import { LIVE_TASKS, trees } from './structure.js';
 
-// $1 the reader, $2 and $3 the roles that see tasks and that take part in conversations. Notes and changes of an archived
+// $1 the reader, $2 and $3 the roles that see tasks and that take part in conversations (none when these are closed to the
+// reader), $4 whether they are open. Notes and changes of an archived
 // task stay, because its page does, and the archiving itself is one of them.
 const TALK = `n.kind IN ('mention', 'note', 'change')`;
 const VISIBLE = `FROM notifications n
-  JOIN projects p ON p.id = n.project_id AND p.status <> 'archived'
+  LEFT JOIN projects p ON p.id = n.project_id AND p.status <> 'archived'
   LEFT JOIN project_members m ON m.project_id = n.project_id AND m.user_id = n.user_id
-  JOIN users u ON u.id = n.user_id AND (u.is_system_admin OR CASE WHEN ${TALK} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
+  LEFT JOIN messages h ON n.kind = 'group_mention' AND h.id = n.entity_id AND h.deleted_at IS NULL
+  LEFT JOIN chat_group_members gm ON gm.group_id = h.group_id AND gm.user_id = n.user_id AND h.id > gm.from_id
+  LEFT JOIN chat_groups gr ON gr.id = gm.group_id
+  JOIN users u ON u.id = n.user_id AND (n.kind = 'group_mention' OR p.id IS NOT NULL) AND (u.is_system_admin OR n.kind = 'group_mention' OR CASE WHEN ${TALK} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
   LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind <> 'chat_mention' AND t.project_id = n.project_id AND t.id = n.entity_id AND (t.archived_at IS NULL OR ${TALK})
   LEFT JOIN milestones s ON n.kind LIKE 'milestone%' AND s.project_id = n.project_id AND s.id = n.entity_id AND s.archived_at IS NULL
   LEFT JOIN messages g ON n.kind = 'chat_mention' AND g.project_id = n.project_id AND g.id = n.entity_id AND g.deleted_at IS NULL
   LEFT JOIN channels c ON c.project_id = g.project_id AND c.id = g.channel_id
   LEFT JOIN users a ON a.id = n.actor_id
-  WHERE n.user_id = $1 AND (t.id IS NOT NULL OR s.id IS NOT NULL OR c.id IS NOT NULL)`;
-const reader = async userId => [userId, await rolesWith('task.view'), await rolesWith('chat.use')];
+  WHERE n.user_id = $1 AND (t.id IS NOT NULL OR s.id IS NOT NULL OR (c.id IS NOT NULL AND $4) OR (gr.id IS NOT NULL AND $4))`;
+const reader = async user => [user.id, await rolesWith('task.view'), await rolesWith('chat.use'), (await chatOf(user)).open && await takesPart(user.id)];
 
-export const unreadCount = async userId => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, await reader(userId))).rows[0].n;
-export const listNotifications = async (userId, { unread = false } = {}) => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
-    n.times, n.detail AS fields, a.full_name AS actor, g.id AS message_id, c.id AS channel_id, c.name AS channel, c.is_general AS channel_general, t.archived_at IS NOT NULL AS archived,
+export const unreadCount = async user => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, await reader(user))).rows[0].n;
+export const listNotifications = async (user, { unread = false } = {}) => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
+    n.times, n.detail AS fields, a.full_name AS actor, coalesce(g.id, h.id) AS message_id, gr.id AS group_id, gr.name AS group_name, c.id AS channel_id, c.name AS channel, c.is_general AS channel_general, t.archived_at IS NOT NULL AS archived,
     n.project_id, p.name_ar AS project_ar, p.name_en AS project_en, p.code AS project_code, t.component_id, t.number, t.priority, t.type, ${TASK_LABELS},
-    coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ${unread ? 'AND n.read_at IS NULL' : ''} ORDER BY n.id DESC LIMIT 100`, await reader(userId))).rows;
+    coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ${unread ? 'AND n.read_at IS NULL' : ''} ORDER BY n.id DESC LIMIT 100`, await reader(user))).rows;
 
 // The rows of `ids`, and all up to `upTo`. News that came meanwhile has a new id and stays unread, also when it counts on in the same row.
 export const markRead = (userId, { upTo = 0, ids = [] }) => query(`WITH x AS (SELECT id FROM notifications WHERE user_id = $1 AND read_at IS NULL AND (id <= $2 OR id = ANY($3))
