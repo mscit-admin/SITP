@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
+import LabelsForm from '../components/LabelsForm.jsx';
 import Notes from '../components/Notes.jsx';
+import { Labels, MoreFilters, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Check, Confirm, Dialog, Filter, Form, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
@@ -10,6 +12,7 @@ import { useSession } from '../lib/session.jsx';
 const TEST = ['not_tested', 'passed', 'failed', 'retest'];
 const REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'];
 const STATES = ['overdue', 'at_risk', 'on_track', 'no_date', 'done'];
+const FILTERS = ['q', 'component', 'assignee', 'priority'], EXTRA = ['type', 'label', 'test', 'review', 'schedule', 'archived'];
 const PAGE = 50;
 
 export default function Tasks({ p }) {
@@ -22,15 +25,17 @@ export default function Tasks({ p }) {
   const [search, setSearch] = useState(get('q'));
   useEffect(() => { if (search === get('q')) return; const id = setTimeout(() => setFilter('q', search), 300); return () => clearTimeout(id); }, [search]);   // eslint-disable-line react-hooks/exhaustive-deps
 
-  const list = useLoad(() => api.get(p.url + '/tasks' + qs({ component_id: get('component'), test_status: get('test'), review_status: get('review'), assignee: get('assignee'), schedule: get('schedule'), q: get('q'), archived: get('archived'), limit: PAGE, offset })), [p.url, params.toString()]);
+  const list = useLoad(() => api.get(p.url + '/tasks' + qs({ component_id: get('component'), test_status: get('test'), review_status: get('review'), assignee: get('assignee'), schedule: get('schedule'), priority: get('priority'), type: get('type'), label: get('label'), sort: get('sort'), q: get('q'), archived: get('archived'), limit: PAGE, offset })), [p.url, params.toString()]);
   const [form, setForm] = useState(null), [notes, setNotes] = useState(null), [ask, setAsk] = useState(null);
+  const labels = useLoad(() => api.get(p.url + '/labels'), [p.url]), labelOptions = (labels.data?.labels ?? []).map(l => [l.id, l.name]);
+  const [labelling, setLabelling] = useState(false);
   const members = useLoad(() => api.get(p.url + '/members'), [p.url]);
   const people = (members.data?.members ?? []).filter(m => m.is_active && ['manager', 'member'].includes(m.role)).map(m => [m.user_id, m.full_name]);
   const [picked, setPicked] = useState([]), [planning, setPlanning] = useState(false);
   useEffect(() => setPicked([]), [params]);
   const edit = p.can('structure.edit') && p.editable, progress = p.can('task.progress') && p.editable;
   const components = p.groups.filter(g => !g.archived_at).flatMap(g => g.components.filter(c => !c.archived_at).map(c => [c.id, `${nm(g)} › ${nm(c)}`]));
-  const changed = async () => { setForm(null); setPicked([]); setAsk(null); await Promise.all([list.reload(), p.reload()]); };
+  const changed = async () => { setForm(null); setPicked([]); setAsk(null); await Promise.all([list.reload(), labels.reload(), p.reload()]); };
 
   const patch = async (task, body) => {
     try { await api.patch(itemUrl(p, 'task', task.id), { ...body, version: task.version }); show(t('saved')); } catch (e) { show(errText(e), true); }
@@ -38,29 +43,39 @@ export default function Tasks({ p }) {
   };
   const act = async (task, action) => { if (await attempt(() => api.post(itemUrl(p, 'task', task.id) + '/' + action))) await changed(); else setAsk(null); };
 
+  const clear = () => { setSearch(''); setParams(q => { const n = new URLSearchParams(q); [...FILTERS, ...EXTRA, 'offset'].forEach(k => n.delete(k)); return n; }); };
   return (
     <>
-      <div className="toolbar">
+      <div className="toolbar fields">
         <input type="search" aria-label={t('search')} placeholder={t('search')} value={search} onChange={e => setSearch(e.target.value)} />
         <Filter label={p.level('component')} value={get('component')} onChange={v => setFilter('component', v)} options={components} />
-        <Filter label={t('test_status')} value={get('test')} onChange={v => setFilter('test', v)} options={TEST.map(s => [s, t('test_' + s)])} />
-        <Filter label={t('review_status')} value={get('review')} onChange={v => setFilter('review', v)} options={REVIEW.map(s => [s, t('review_' + s)])} />
         <Filter label={t('assignee')} value={get('assignee')} onChange={v => setFilter('assignee', v)} options={[['me', t('mine')], ['none', t('unassigned')], ...people]} />
-        <Filter label={t('schedule_state')} value={get('schedule')} onChange={v => setFilter('schedule', v)} options={STATES.map(s => [s, t('s_' + s)])} />
-        <Check label={t('show_archived')} value={get('archived')} onChange={v => setFilter('archived', v ? '1' : '')} />
-        {edit && <button className="btn primary push" disabled={!components.length} onClick={() => setForm({ component_id: Number(get('component')) || components[0][0] })}>{t('add_to', { name: p.level('task') })}</button>}
+        <Filter label={t('priority')} value={get('priority')} onChange={v => setFilter('priority', v)} options={priorityOptions(t)} />
+        <MoreFilters active={EXTRA.filter(get).length} end={edit && <span className="row push"><button className="btn" onClick={() => setLabelling(true)}>{t('manage_labels')}</button><button className="btn primary" disabled={!components.length} onClick={() => setForm({ component_id: Number(get('component')) || components[0][0] })}>{t('add_to', { name: p.level('task') })}</button></span>}>
+          <Filter label={t('type')} value={get('type')} onChange={v => setFilter('type', v)} options={typeOptions(t)} />
+          <Filter label={t('label')} value={get('label')} onChange={v => setFilter('label', v)} options={labelOptions} />
+          <Filter label={t('test_status')} value={get('test')} onChange={v => setFilter('test', v)} options={TEST.map(s => [s, t('test_' + s)])} />
+          <Filter label={t('review_status')} value={get('review')} onChange={v => setFilter('review', v)} options={REVIEW.map(s => [s, t('review_' + s)])} />
+          <Filter label={t('schedule_state')} value={get('schedule')} onChange={v => setFilter('schedule', v)} options={STATES.map(s => [s, t('s_' + s)])} />
+          <Check label={t('show_archived')} value={get('archived')} onChange={v => setFilter('archived', v ? '1' : '')} />
+        </MoreFilters>
+      </div>
+      <div className="row between list-head">
+        <select aria-label={t('order_by')} value={get('sort')} onChange={e => setFilter('sort', e.target.value)}><option value="">{t('order_structure')}</option><option value="priority">{t('order_priority')}</option></select>
+        {[...FILTERS, ...EXTRA].some(get) && <button className="link" onClick={clear}>{t('clear_filters')}</button>}
       </div>
       <Loaded state={list}>{({ total, tasks }) => (tasks.length ? (
         <>
-          {picked.length > 0 && <div className="toolbar selection"><span className="num">{t('selected_n', { n: picked.length })}</span><button className="btn primary" onClick={() => setPlanning(true)}>{t('plan_selected')}</button><button className="btn" onClick={() => setPicked([])}>{t('cancel')}</button></div>}
-          <div className="table-wrap"><table>
+          {picked.length > 0 && <div className="toolbar selection"><span className="num">{t('selected_n', { n: picked.length })}</span><button className="btn primary" onClick={() => setPlanning(true)}>{t('edit_selected')}</button><button className="btn" onClick={() => setPicked([])}>{t('cancel')}</button></div>}
+          <div className="table-wrap t-fields"><table>
             <thead><tr>{edit && <th><input type="checkbox" aria-label={t('select_all')} checked={tasks.every(x => x.archived_at || picked.includes(x.id)) && picked.length > 0} onChange={e => setPicked(e.target.checked ? tasks.filter(x => !x.archived_at).map(x => x.id) : [])} /></th>}<th>{p.level('task')}</th><th>{t('assignee')}</th><th>{t('planned_due')}</th><th>{t('percent')}</th><th>{t('test_status')}</th><th>{t('review_status')}</th><th>{t('actions')}</th></tr></thead>
             <tbody>{tasks.map(x => {
               const on = progress && !x.archived_at && (p.can('task.progress.any') || x.assignee_id === user.id), name = nm(x, 'title');
               return (
                 <tr key={x.id} className={x.archived_at ? 'dim' : ''}>
                   {edit && <td><input type="checkbox" aria-label={t('select_task', { name })} disabled={!!x.archived_at} checked={picked.includes(x.id)} onChange={e => setPicked(e.target.checked ? [...picked, x.id] : picked.filter(i => i !== x.id))} /></td>}
-                  <td className="t-name"><strong>{name}</strong> {x.archived_at && <Tag>{t('archived')}</Tag>}<div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}</td>
+                  <td className="t-name"><div className="t-meta"><TaskKey code={p.project.code} number={x.number} projectId={p.project.id} /><TypeTag value={x.type} /><Priority value={x.priority} /></div>
+                    <Link className="t-title" to={taskUrl(p.project.id, x.number)}>{name}</Link> {x.archived_at && <Tag>{t('archived')}</Tag>}<Labels items={x.labels} /><div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}</td>
                   <td>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</td>
                   <td className="nowrap">{x.planned_due && <div>{day(x.planned_due)}</div>}<Schedule s={x.schedule} /></td>
                   <td><Percent key={x.version} value={x.percent} disabled={!on} label={`${t('percent')}: ${name}`} onSave={v => patch(x, { percent: v })} /></td>
@@ -82,8 +97,9 @@ export default function Tasks({ p }) {
             <button className="btn" disabled={offset + tasks.length >= total} onClick={() => setFilter('offset', String(offset + PAGE))}>{t('next')}</button></div>}
         </>
       ) : <p className="empty muted">{t('no_tasks')}</p>)}</Loaded>
-      {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => setForm(null)} onSaved={changed} />}
-      {planning && <PlanForm p={p} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async n => { setPlanning(false); show(t('plan_done', { n })); await changed(); }} />}
+      {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => { setForm(null); labels.reload(); }} onSaved={changed} />}
+      {labelling && <LabelsForm p={p} onClose={() => { setLabelling(false); changed(); }} />}
+      {planning && <PlanForm p={p} labels={labelOptions} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async n => { setPlanning(false); show(t('plan_done', { n })); await changed(); }} />}
       {notes && <Dialog title={`${t('notes')}: ${nm(notes, 'title')}`} onClose={() => { setNotes(null); list.reload(); }}>{notes.description && <p className="pre muted">{notes.description}</p>}<Notes p={p} task={notes} canAdd={progress && !notes.archived_at} />
         <div className="dialog-actions"><button className="btn" onClick={() => { setNotes(null); list.reload(); }}>{t('close')}</button></div></Dialog>}
       {ask && <Confirm title={t('archive_ask', { name: nm(ask, 'title') })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(null)} onConfirm={() => act(ask, 'archive')} />}
@@ -94,22 +110,25 @@ export default function Tasks({ p }) {
 // a disabled assignee stays selectable for the task that already has them
 export const withCurrent = (people, x) => (x.assignee_id && !people.some(([id]) => id === x.assignee_id) ? [...people, [x.assignee_id, x.assignee_name]] : people);
 
-function PlanForm({ p, ids, people, onClose, onSaved }) {
+function PlanForm({ p, labels, ids, people, onClose, onSaved }) {
   const { t } = useI18n();
-  const [f, set] = useState({ assignee_id: '', planned_start: '', planned_due: '' });
+  const [f, set] = useState({ assignee_id: '', planned_start: '', planned_due: '', priority: '', type: '', add_label: '' });
   const on = k => v => set({ ...f, [k]: v });
   return (
-    <Dialog title={`${t('plan_selected')} (${ids.length})`} onClose={onClose}>
+    <Dialog title={`${t('edit_selected')} (${ids.length})`} onClose={onClose}>
       <p className="muted">{t('plan_hint')}</p>
       <Form onCancel={onClose} onSubmit={async () => {
-        const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '').map(([k, v]) => [k, k === 'assignee_id' ? (v === 'none' ? null : Number(v)) : v]));
+        const body = Object.fromEntries(Object.entries(f).filter(([, v]) => v !== '').map(([k, v]) => [k, k === 'assignee_id' && v === 'none' ? null : ['assignee_id', 'add_label'].includes(k) ? Number(v) : v]));
         await onSaved((await api.post(p.url + '/tasks/plan', { task_ids: ids, ...body })).changed);
       }}>
         <Select label={t('assignee')} value={f.assignee_id} onChange={on('assignee_id')} options={[['', t('keep')], ['none', t('unassigned')], ...people]} />
         <div className="two-col tight">
           <Input label={t('planned_start')} type="date" value={f.planned_start} onChange={on('planned_start')} />
           <Input label={t('planned_due')} type="date" value={f.planned_due} onChange={on('planned_due')} />
+          <Select label={t('type')} value={f.type} onChange={on('type')} options={[['', t('keep')], ...typeOptions(t)]} />
+          <Select label={t('priority')} value={f.priority} onChange={on('priority')} options={[['', t('keep')], ...priorityOptions(t)]} />
         </div>
+        {labels.length > 0 && <Select label={t('add_label')} value={f.add_label} onChange={on('add_label')} options={[['', t('keep')], ...labels]} />}
       </Form>
     </Dialog>
   );

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import ItemForm from '../components/ItemForm.jsx';
+import { Priority, taskUrl, TypeTag } from '../components/TaskBits.jsx';
 import { Filter, Loaded, Pct, Schedule, Waiting, useLoad } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -73,7 +74,7 @@ function Chart({ p, d, reload }) {
       </div>
       {conflicts.length > 0 && <details className="notice block"><summary>{t('conflicts_n', { n: conflicts.length })}</summary><ul>{conflicts.slice(0, 50).map(c => <li key={`${c.task_id}-${c.depends_on_id}`}>{t('conflict_line', { task: nm(by.get(c.task_id), 'title'), before: nm(by.get(c.depends_on_id), 'title') })}</li>)}</ul></details>}
       <div className="gantt" ref={box} tabIndex={0} aria-label={t('gantt')} style={{ '--row': ROW + 'px', '--head': HEAD + 'px' }}>
-        <div className="g-names"><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}</div>)}</div>
+        <div className="g-names"><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? (r.task ? <Link className="t-title plain" to={taskUrl(p.project.id, r.task.number)}>{nm(r.task, 'title')}</Link> : nm(r.milestone))}</div>)}</div>
         <div className="g-time" style={{ inlineSize: width }}>
           <div className="g-head">{months.map((n, i) => ((months[i + 1] ?? from + days) - n) * px > 60 && <span key={n} className="g-month" style={{ insetInlineStart: x(n) }}>{shortDay(iso(n), true)}</span>)}
             {zoom !== 'month' && Array.from({ length: days }, (_, i) => from + i).filter(n => zoom === 'day' || new Date(n * 86_400_000).getUTCDay() === 0).map(n => <span key={n} className="g-day num" style={{ insetInlineStart: x(n), inlineSize: zoom === 'day' ? px : px * 7 }}>{Number(iso(n).slice(8))}</span>)}</div>
@@ -97,6 +98,7 @@ function Chart({ p, d, reload }) {
               const z = r.task ?? r.milestone, up = i > rows.length - 5 && i > 4;
               return <div key="tip" className="g-tip" style={{ insetInlineStart: Math.min(Math.max(0, x(r.task ? start(z) : num(z.due_date))), Math.max(0, width - 270)), ...(up ? { insetBlockEnd: (rows.length - i) * ROW } : { insetBlockStart: (i + 1) * ROW }) }}>
                 <strong>{nm(z, r.task ? 'title' : 'name')}</strong>
+                {r.task && <span className="t-meta"><bdi className="code" dir="ltr">{p.project.code}-{z.number}</bdi><TypeTag value={z.type} /><Priority value={z.priority} /></span>}
                 {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span></> : <span className="muted">{day(z.due_date)}</span>}
                 <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span></div>;
             })}

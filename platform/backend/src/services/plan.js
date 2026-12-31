@@ -3,6 +3,7 @@ import { conflict, notFound } from '../utils/http.js';
 import { stageOf } from './board.js';
 import { loadCalendar, today } from './calendar.js';
 import { columnOf, columnsOf, revisionOf } from './columns.js';
+import { labelsByTask } from './labels.js';
 import { milestoneSchedule, taskSchedule } from './schedule.js';
 import { LIVE_TASKS } from './structure.js';
 
@@ -37,7 +38,7 @@ export async function planOf(db, projectId) {
   const cal = await loadCalendar(db), day = today(), columns = await columnsOf(db, projectId);
   const tasks = (await db.query(`SELECT t.*, u.full_name AS assignee_name ${LIVE_TASKS.replace('WHERE', 'LEFT JOIN users u ON u.id = t.assignee_id WHERE')}
     AND t.project_id = $1 ORDER BY g.sort, g.id, c.sort, c.id, t.sort, t.id`, [projectId])).rows;
-  const by = new Map(tasks.map(t => [t.id, t]));
+  const by = new Map(tasks.map(t => [t.id, t])), labels = await labelsByTask(db, projectId);
   const deps = (await db.query('SELECT task_id, depends_on_id FROM task_dependencies WHERE project_id = $1', [projectId])).rows
     .filter(d => by.has(d.task_id) && by.has(d.depends_on_id))
     .map(d => ({ ...d, conflict: datesConflict(by.get(d.task_id), by.get(d.depends_on_id)) }));
@@ -49,7 +50,7 @@ export async function planOf(db, projectId) {
     tasks: tasks.map(({ project_id, archived_at, updated_at, board_column_id, ...t }) => {
       const before = (mine.get(t.id) ?? []).map(d => by.get(d.depends_on_id));
       const stage = stageOf(t);
-      return { ...t, stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cal, day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
+      return { ...t, labels: labels.get(t.id) ?? [], stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cal, day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
         depends_on: before.map(b => ({ id: b.id, title_ar: b.title_ar, title_en: b.title_en })) };
     }),
     milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })),
