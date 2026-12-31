@@ -11,7 +11,7 @@ import { newsMail } from './mailtext.js';
 import { listNotifications } from './notifications.js';
 
 export const GROUPS = {
-  assigned: ['assigned'], mention: ['mention', 'chat_mention', 'group_mention'], dates: ['due_soon', 'overdue', 'milestone_due_soon', 'milestone_overdue'], follow: ['note', 'change'],
+  assigned: ['assigned', 'request_asked'], mention: ['mention', 'chat_mention', 'group_mention'], dates: ['due_soon', 'overdue', 'milestone_due_soon', 'milestone_overdue'], follow: ['note', 'change', 'request_approved', 'request_rejected'],
 };
 export const CHOICES = ['now', 'daily', 'off'];
 const DEFAULT = { assigned: 'now', mention: 'now', dates: 'daily', follow: 'daily' };

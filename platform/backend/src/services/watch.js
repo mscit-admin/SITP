@@ -40,26 +40,28 @@ const tell = async (db, projectId, actorId, kind, items) => people(db, `INSERT I
 //   changed([{ task, change, fields }])  change: { after } of a task edit; fields: names of what else changed
 //   assigned([{ task, person }])         also starts their following; changed() calls it by itself
 //   noted(task, text), follows(task)
+//   heard(people, tasks)                 more people to signal after it
+// by: { id, skip } for a change on request: the news names that person, and does not go to `skip`
 export async function newsTx(req, fn) {
   const { projectId } = req.scope, me = req.user.id, told = new Set(), tasks = new Set();
   const heard = (ids, about) => { for (const i of ids) told.add(i); for (const i of about) tasks.add(i); };
   const result = await projectTx(req, db => {
-    const assigned = async rows => {
+    const assigned = async (rows, by = me) => {
       if (!rows.length) return;
       await follow(db, projectId, rows);
       heard(await people(db, `INSERT INTO notifications(user_id, project_id, kind, entity_id, actor_id) SELECT x.person, $1, 'assigned', x.task, $2
-        FROM jsonb_to_recordset($3) AS x(task int, person int) WHERE x.person <> $2 ORDER BY x.task RETURNING user_id`, [projectId, me, JSON.stringify(rows)]), rows.map(r => r.task));
+        FROM jsonb_to_recordset($3) AS x(task int, person int) WHERE x.person <> $2 ORDER BY x.task RETURNING user_id`, [projectId, by, JSON.stringify(rows)]), rows.map(r => r.task));
     };
     return fn(db, {
-      assigned,
+      assigned, heard,
       follows: task => follow(db, projectId, [{ task, person: me }]),
-      async changed(list) {
+      async changed(list, { id: by, skip = [] } = { id: me }) {
         const items = list.map(({ task, change, fields = [] }) => ({ task, detail: [...FIELDS.filter(f => f in (change?.after ?? {})), ...fields], person: change?.after.assignee_id }))
           .filter(x => x.detail.length);
         if (!items.length) return;
         // the new assignee hears that the task is theirs, which is enough
-        heard(await tell(db, projectId, me, 'change', items.map(({ person, ...x }) => ({ ...x, skip: person ? [person] : [] }))), items.map(x => x.task));
-        await assigned(items.filter(x => x.person).map(({ task, person }) => ({ task, person })));
+        heard(await tell(db, projectId, by, 'change', items.map(({ person, ...x }) => ({ ...x, skip: person ? [...skip, person] : skip }))), items.map(x => x.task));
+        await assigned(items.filter(x => x.person).map(({ task, person }) => ({ task, person })), by);
       },
       async noted(task, text) {
         await follow(db, projectId, [{ task, person: me }]);

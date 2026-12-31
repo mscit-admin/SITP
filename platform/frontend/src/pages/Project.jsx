@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { Area, Bar, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
+import { useOpenRequests } from '../components/Requests.jsx';
+import { Area, Bar, Check, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { usePlace } from '../components/Shell.jsx';
 import { AuditList } from './admin/Audit.jsx';
+import Approvals from './Approvals.jsx';
 import Board from './Board.jsx';
 import Chat from './Chat.jsx';
 import Gantt from './Gantt.jsx';
@@ -24,15 +26,16 @@ export default function Project() {
   return <Loaded state={state}>{d => <Open id={id} d={d} reload={state.reload} />}</Loaded>;
 }
 
-const ICONS = { overview: 'overview', structure: 'structure', task: 'tasks', board: 'board', gantt: 'gantt', schedule: 'schedule', report: 'report', members: 'members', chat: 'chat', audit: 'audit', settings: 'settings' };
+const ICONS = { overview: 'overview', structure: 'structure', task: 'tasks', board: 'board', gantt: 'gantt', schedule: 'schedule', report: 'report', approvals: 'approvals', members: 'members', chat: 'chat', audit: 'audit', settings: 'settings' };
 function Open({ id, d, reload }) {
   const { t, nm, lang } = useI18n();
   const p = d.project, can = x => d.permissions.includes(x);
   const ctx = { ...d, id, url: `/projects/${p.id}`, reload, can, editable: p.status !== 'archived',
     level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
-  const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ...(can('report.export') ? [['report', 'report']] : []), ['members', 'members']] : []),
+  const asked = useOpenRequests(ctx.url, can('task.view'), d), approvals = asked > 0 || (p.approval_required && can('task.progress'));
+  const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ...(approvals ? [['approvals', 'approvals']] : []), ...(can('report.export') ? [['report', 'report']] : []), ['members', 'members']] : []),
     ...(can('chat.use') ? [['chat', 'chat']] : []), ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
-  const base = `/projects/${id}`, items = tabs.map(([to, l]) => ({ to: base + (to && '/' + to), label: l === 'task' ? ctx.level('task') : t(l), icon: ICONS[l], end: !to }));
+  const base = `/projects/${id}`, items = tabs.map(([to, l]) => ({ to: base + (to && '/' + to), label: l === 'task' ? ctx.level('task') : t(l), icon: ICONS[l], end: !to, ...(l === 'approvals' && asked ? { count: { n: asked, label: t('ap_count', { n: asked }) } } : {}) }));
   usePlace(JSON.stringify([lang, p.name_ar, p.name_en, p.code, items]), { title: nm(p), to: base, parent: { label: t('projects'), to: '/projects' }, groups: [{ items }],
     find: can('task.view') ? { url: ctx.url, code: p.code, link: x => `${base}/task/${x.number}` } : null });
   return (
@@ -47,6 +50,7 @@ function Open({ id, d, reload }) {
         {can('task.view') && <Route path="board" element={<Board p={ctx} />} />}
         {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
         {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
+        {can('task.view') && <Route path="approvals" element={<Approvals p={ctx} />} />}
         {can('report.export') && <Route path="report" element={<Report p={ctx} />} />}
         {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
         {can('chat.use') && <Route path="chat/*" element={<Chat p={ctx} />} />}
@@ -105,6 +109,7 @@ function Settings({ p }) {
             <Input label={t('due_date')} type="date" value={f.due_date} onChange={on('due_date')} />
           </div>
           <Area label={t('description')} value={f.description} onChange={on('description')} />
+          <Check label={t('ap_setting')} value={f.approval_required} onChange={on('approval_required')} /><p className="muted small">{t('ap_setting_hint')}</p>
           <h2>{t('level_names')}</h2><p className="muted">{t('level_names_hint')}</p>
           {LEVELS.map(l => <div className="two-col tight" key={l}>{['ar', 'en'].map(x => (
             <Input key={x} label={`${t(l)} ${t('in_' + x)}`} maxLength={40} dir={x === 'ar' ? 'rtl' : 'ltr'} value={f.labels[`${l}_${x}`]} onChange={v => set({ ...f, labels: { ...f.labels, [`${l}_${x}`]: v } })} />

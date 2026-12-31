@@ -4,6 +4,7 @@ import Attachments from '../components/Attachments.jsx';
 import Checklist from '../components/Checklist.jsx';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import Notes from '../components/Notes.jsx';
+import { PendingCard, savedText, WaitNote } from '../components/Requests.jsx';
 import { Labels, Priority, TaskKey, TypeTag } from '../components/TaskBits.jsx';
 import WatchButton from '../components/WatchButton.jsx';
 import { Confirm, Field, Loaded, Pct, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
@@ -40,7 +41,7 @@ function Page({ p, number }) {
   const patch = body => {
     const seen = task.version;
     return (queue.current = queue.current.then(async () => {
-      try { own.current[seen] = (await api.patch(itemUrl(p, 'task', task.id), { ...body, version: own.current[seen] ?? seen })).version; show(t('saved')); } catch (e) { show(errText(e), true); }
+      try { const r = await api.patch(itemUrl(p, 'task', task.id), { ...body, version: own.current[seen] ?? seen }); if (!r.pending) own.current[seen] = r.version; show(savedText(t, r)); } catch (e) { show(errText(e), true); }
       await reload();                    // also after a refusal: the page shows what is stored
     }));
   };
@@ -61,6 +62,8 @@ function Page({ p, number }) {
               : <><button className="btn primary" onClick={() => setForm(task)}>{t('edit')}</button><button className="btn" onClick={() => setAsk(true)}>{t('archive')}</button></>}</div>}
             <WatchButton p={p} task={task} stamp={noted} />
           </div>
+          {!task.archived_at && <WaitNote p={p} />}
+          <PendingCard p={p} task={task} onDone={reload} />
           <Body p={p} task={task} patch={patch} onNote={() => setNoted(n => n + 1)} />
           {form && <EditForm p={p} task={form} onClose={() => { setForm(null); reload(); }} />}
           {ask && <Confirm title={t('archive_ask', { name })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(false)} onConfirm={() => act('archive')} />}

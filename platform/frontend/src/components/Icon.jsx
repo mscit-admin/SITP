@@ -12,6 +12,7 @@ const P = {
   backups: 'M8 6.5c3 0 5-.8 5-2s-2-2-5-2-5 .8-5 2 2 2 5 2zM3 4.5v7c0 1.2 2 2 5 2s5-.8 5-2v-7M3 8c0 1.2 2 2 5 2s5-.8 5-2',
   report: 'M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM9.3 2.5v3.2h3.2M6 11V9.5M8 11V7.5M10 11V8.7',
   email: 'M3.5 3.5h9a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM2.8 4.5L8 8.7l5.2-4.2',
+  approvals: 'M4.5 3.5h-1v10h9v-10h-1M6 2.5h4v2H6zM5.8 9.2l1.6 1.6 3-3.2',
   back: 'M9.5 4L5.5 8l4 4',
 };
 export default function Icon({ name, size = 16 }) {

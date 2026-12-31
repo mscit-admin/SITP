@@ -5,7 +5,8 @@ import { need, projectScope } from '../middleware/scope.js';
 import { auditPage } from '../services/auditlog.js';
 import { audit, diff } from '../services/logs.js';
 import { overdueCounts, statusCounts, trees } from '../services/structure.js';
-import { bad, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
+import { bad, bool, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
+import approvals from './approvals.js';
 import attachments from './attachments.js';
 import channels from './channels.js';
 import checklist from './checklist.js';
@@ -30,7 +31,7 @@ const code = (v, f) => {
   return c;
 };
 const SPEC = { code, name_ar: text(200, { required: true }), name_en: text(200, { required: true }), description: text(5000),
-  status: oneOf(STATUS), start_date: date, due_date: date, labels };
+  status: oneOf(STATUS), start_date: date, due_date: date, labels, approval_required: bool };
 const checkDates = p => { if (p.start_date && p.due_date && p.due_date < p.start_date) throw bad('due_before_start'); };
 
 // The caller's own projects (all of them for a system administrator), each with its overall progress.
@@ -99,7 +100,7 @@ scoped.patch('/', need('project.manage'), async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
-scoped.use(labelRoutes, checklist, attachments, channels, watch, report);
+scoped.use(labelRoutes, checklist, attachments, channels, watch, report, approvals);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

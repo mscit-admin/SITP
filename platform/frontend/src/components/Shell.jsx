@@ -59,7 +59,7 @@ function UserMenu() {
   );
 }
 
-const Item = ({ to, icon, label, end }) => <li><NavLink to={to} end={end} title={label}><Icon name={icon} /><span>{label}</span></NavLink></li>;
+const Item = ({ to, icon, label, end, count }) => <li><NavLink to={to} end={end} title={label}><Icon name={icon} /><span>{label}</span>{count && <> <span className="count num" aria-label={count.label}>{count.n > 99 ? '99+' : count.n}</span></>}</NavLink></li>;
 
 // The search over the pages, the projects and, inside a project, its tasks. ERP-125 goes straight to that task.
 function Finder({ pages, place, onClose }) {
