@@ -178,7 +178,7 @@ function Files({ p, task, canAdd }) {
   const named = (action, name) => ({ 'aria-label': t('file_named', { action: t(action), name }) });
 
   return (
-    <section className="files" aria-labelledby={head}>
+    <section className="card files" aria-labelledby={head}>
       <h2 id={head}>{t('files')} {state.data && <bdi className="num muted">{state.data.files.length}</bdi>}</h2>
       {canAdd && state.data && (
         <div className={'file-drop' + (over ? ' over' : '')} onDragOver={e => { if (e.dataTransfer.types.includes('Files')) { e.preventDefault(); setOver(true); } }}

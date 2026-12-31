@@ -141,7 +141,9 @@ test('dependencies: no circles, also when two are added at once; saved together 
   assert.equal((await patch(mgr, c, { depends_on: [a.id] })).status, 200);
   await mgr.post(`${url}/tasks/${b.id}/restore`);
   assert.deepEqual((await inPlan(c)).depends_on.map(z => z.id).sort(), [a.id, b.id].sort());
-  assert.equal((await patch(mgr, c, { depends_on: [] })).status, 200);
+  // also a change of nothing but dependencies counts as a new version
+  assert.equal((await patch(mgr, c, { depends_on: [] })).data.error, 'changed_meanwhile');
+  assert.equal((await patch(mgr, await inPlan(c), { depends_on: [] })).status, 200);
   assert.deepEqual((await mgr.get(url + '/audit')).data.rows[0].new_value, { depends_on: [] });
   assert.deepEqual((await inPlan(c)).depends_on, []);
 });

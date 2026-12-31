@@ -119,8 +119,8 @@ r.patch('/tasks/:id', need('task.progress'), async (req, res) => {
     const deps = depends_on ? await setDependencies(db, req.scope.projectId, taskId, depends_on) : null;
     const tags = labels ? await setLabels(db, req.scope.projectId, taskId, labels) : null;
     if (!change && !deps && !tags) return row;
-    // labels are stored beside the task, but the next edit must be based on them too
-    if (tags && !change) row.version = await touch(db, req.scope.projectId, taskId);
+    // both are stored beside the task, but the next edit must be based on them too
+    if (!change) row.version = await touch(db, req.scope.projectId, taskId);
     await record(db, req, 'task', 'update', row, { before: { ...change?.before, ...deps?.before, ...tags?.before }, after: { ...change?.after, ...deps?.after, ...tags?.after } });
     return row;
   }));

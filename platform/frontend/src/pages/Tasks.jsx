@@ -31,6 +31,7 @@ export default function Tasks({ p }) {
   const [labelling, setLabelling] = useState(false);
   const members = useLoad(() => api.get(p.url + '/members'), [p.url]);
   const people = (members.data?.members ?? []).filter(m => m.is_active && ['manager', 'member'].includes(m.role)).map(m => [m.user_id, m.full_name]);
+  const [refused, setRefused] = useState(0);              // a refused percentage goes back to what is stored
   const [picked, setPicked] = useState([]), [planning, setPlanning] = useState(false);
   useEffect(() => setPicked([]), [params]);
   const edit = p.can('structure.edit') && p.editable, progress = p.can('task.progress') && p.editable;
@@ -38,7 +39,7 @@ export default function Tasks({ p }) {
   const changed = async () => { setForm(null); setPicked([]); setAsk(null); await Promise.all([list.reload(), labels.reload(), p.reload()]); };
 
   const patch = async (task, body) => {
-    try { await api.patch(itemUrl(p, 'task', task.id), { ...body, version: task.version }); show(t('saved')); } catch (e) { show(errText(e), true); }
+    try { await api.patch(itemUrl(p, 'task', task.id), { ...body, version: task.version }); show(t('saved')); } catch (e) { show(errText(e), true); setRefused(n => n + 1); }
     await changed();                    // also after a refusal: the controls go back to what is stored
   };
   const act = async (task, action) => { if (await attempt(() => api.post(itemUrl(p, 'task', task.id) + '/' + action))) await changed(); else setAsk(null); };
@@ -78,7 +79,7 @@ export default function Tasks({ p }) {
                     <Link className="t-title" to={taskUrl(p.project.id, x.number)}>{name}</Link> {x.archived_at && <Tag>{t('archived')}</Tag>}<Labels items={x.labels} /><div className="muted small">{nm(x, 'component')}</div>{x.depends_on.length > 0 && <div className="muted small">{t('depends_on')}: {x.depends_on.map(b => nm(b, 'title')).join(' · ')}</div>}</td>
                   <td>{x.assignee_name ?? <span className="muted">{t('unassigned')}</span>}</td>
                   <td className="nowrap">{x.planned_due && <div>{day(x.planned_due)}</div>}<Schedule s={x.schedule} /></td>
-                  <td><Percent key={x.version} value={x.percent} disabled={!on} label={`${t('percent')}: ${name}`} onSave={v => patch(x, { percent: v })} /></td>
+                  <td><Percent key={x.version + '-' + refused} value={x.percent} disabled={!on} label={`${t('percent')}: ${name}`} onSave={v => patch(x, { percent: v })} /></td>
                   <td><select className={'pill t-' + x.test_status} aria-label={`${t('test_status')}: ${name}`} disabled={!on} value={x.test_status} onChange={e => patch(x, { test_status: e.target.value })}>
                     {TEST.map(s => <option key={s} value={s}>{t('test_' + s)}</option>)}</select></td>
                   <td><select className={'pill r-' + x.review_status} aria-label={`${t('review_status')}: ${name}`} disabled={!on} value={x.review_status} onChange={e => patch(x, { review_status: e.target.value })}>
