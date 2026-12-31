@@ -1,4 +1,22 @@
 export const ar = {
+  files: 'الملفات', file_choose: 'اختيار ملفات', file_drop: 'أو اسحبها إلى هنا، أو الصق صورة', file_limits: 'حتى {file} للملف، و{files} ملفًا للمهمة، و{project} للمشروع. المستخدم في المشروع: {used}.',
+  no_files: 'لا توجد ملفات', file_download: 'تنزيل', file_delete: 'حذف', file_named: '{action}: {name}', file_delete_ask: 'حذف «{name}»؟', file_delete_note: 'يُحذف الملف نهائيًا ولا يمكن استعادته. يبقى اسمه وحجمه في سجل التغييرات.', file_deleted: 'حُذف الملف',
+  file_open: 'عرض الصورة: {name}', file_no_preview: 'تعذّر عرض الصورة. يمكنك تنزيلها.', file_added: 'رُفع: {name}',
+  file_waiting: 'في الانتظار', file_checking: 'جارٍ التحقق من الملف', file_offline: 'انقطع الاتصال. يُعاد الإرسال تلقائيًا…', file_paused: 'توقف قصير حتى لا يتجاوز حسابك حد الطلبات. يُستأنف الرفع تلقائيًا…', file_progress: 'رفع {name}', file_dismiss: 'إخفاء', file_refused: 'لم يُرفع',
+  file_left: 'أُلغي رفع الملفات التي لم تكتمل، لأنك غادرت المهمة.', file_unfinished: 'رفع لم يكتمل', file_unfinished_note: 'بدأته ولم يكتمل. يُزال تلقائيًا بعد يوم، ويُحسب ضمن الحدود حتى ذلك الوقت.', file_b: '{n} بايت', file_kb: '{n} كيلوبايت', file_mb: '{n} ميغابايت',
+  act_upload: 'رفع', ent_attachment: 'ملف', field_size: 'الحجم بالبايت', field_task: 'المهمة', field_data: 'المحتوى', field_sha256: 'بصمة الملف',
+  err_file_not_found: 'الملف غير موجود، أو حُذف', err_file_empty: 'الملف فارغ', err_file_too_large: 'الملف أكبر من {max} ميغابايت', err_file_name_long: 'اسم الملف أطول من {max} حرف', err_too_many_files: 'بلغت المهمة حدها: {max} ملفًا، ومنها ما لم يكتمل رفعه. احذف ملفًا أولًا.',
+  err_project_files_full: 'لا تكفي مساحة ملفات المشروع ({max} ميغابايت). المتبقي {left} ميغابايت.', err_upload_incomplete: 'لم يصل الملف كاملًا. أعد المحاولة.', err_file_corrupt: 'تغيّر الملف في الطريق. أعد المحاولة.', err_upload_finished: 'اكتمل رفع هذا الملف من قبل', err_invalid_part: 'رُفض جزء من الملف. أعد المحاولة.',
+  err_not_uploader: 'الملف رفعه شخص آخر، وحذفه يحتاج صلاحية تعديل الهيكل', err_file_unreadable: 'تعذّرت قراءة الملف. المجلدات لا تُرفع، وقد يكون الملف نُقل أو تغيّر بعد اختياره.',
 };
 export const en = {
+  files: 'Files', file_choose: 'Choose files', file_drop: 'or drop them here, or paste a picture', file_limits: 'Up to {file} per file, {files} files per task and {project} per project. Used in the project: {used}.',
+  no_files: 'No files', file_download: 'Download', file_delete: 'Delete', file_named: '{action}: {name}', file_delete_ask: 'Delete “{name}”?', file_delete_note: 'The file is deleted for good and cannot be restored. Its name and size stay in the change log.', file_deleted: 'File deleted',
+  file_open: 'Show picture: {name}', file_no_preview: 'The picture cannot be shown. You can download it.', file_added: 'Uploaded: {name}',
+  file_waiting: 'Waiting', file_checking: 'Checking the file', file_offline: 'Connection lost. Sending again automatically…', file_paused: 'Short pause, to keep your account below its request limit. Continues automatically…', file_progress: 'Upload of {name}', file_dismiss: 'Hide', file_refused: 'Not uploaded',
+  file_left: 'Uploads that were not complete were cancelled, because you left the task.', file_unfinished: 'Upload not completed', file_unfinished_note: 'You started it and it did not complete. It is removed automatically after a day, and counts towards the limits until then.', file_b: '{n} bytes', file_kb: '{n} KB', file_mb: '{n} MB',
+  act_upload: 'Uploaded', ent_attachment: 'file', field_size: 'Size in bytes', field_task: 'Task', field_data: 'Content', field_sha256: 'File checksum',
+  err_file_not_found: 'The file does not exist or was deleted', err_file_empty: 'The file is empty', err_file_too_large: 'The file is larger than {max} MB', err_file_name_long: 'The file name is longer than {max} characters', err_too_many_files: 'The task has reached its {max} files, unfinished uploads included. Delete one first.',
+  err_project_files_full: 'Not enough space for files in this project ({max} MB). {left} MB left.', err_upload_incomplete: 'The file did not arrive complete. Try again.', err_file_corrupt: 'The file changed on the way. Try again.', err_upload_finished: 'This upload is already complete', err_invalid_part: 'A part of the file was refused. Try again.',
+  err_not_uploader: 'Someone else uploaded this file; deleting it needs the permission to edit the structure', err_file_unreadable: 'The file cannot be read. Folders are not uploaded, and the file may have moved or changed after you chose it.',
 };
