@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { LangButton } from '../App.jsx';
+import { LangButton } from '../components/LangButton.jsx';
 import { Form, Input } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -32,7 +32,7 @@ export default function SignIn() {
   return (
     <main className="auth">
       <div className="card">
-        <div className="auth-head"><Logo src={brand.logo} /><p className="brand">{t('app')}</p>{message && <p className="muted pre">{message}</p>}</div>
+        <div className="auth-head">{brand.logo ? <Logo src={brand.logo} /> : <span className="side-mark" aria-hidden="true">{[...t('app').trim()][0]}</span>}<p className="brand">{t('app')}</p>{message && <p className="muted pre">{message}</p>}</div>
         {stage === 'verify' ? <Verify onDone={refresh} /> : stage === 'enroll' ? <FirstEnrolment onDone={refresh} /> : (
           <>{expired && <p className="notice" role="status">{errText({ code: 'not_authenticated' })}</p>}<Credentials onDone={refresh} /></>
         )}

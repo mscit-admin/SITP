@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Navigate, NavLink, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Area, Bar, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import { usePlace } from '../components/Shell.jsx';
 import { AuditList } from './admin/Audit.jsx';
 import Board from './Board.jsx';
 import Chat from './Chat.jsx';
@@ -18,37 +19,40 @@ const LEVELS = ['group', 'component', 'task'];
 
 export default function Project() {
   const { id } = useParams();
-  const { t, nm, lang } = useI18n();
   const state = useLoad(() => api.get(`/projects/${encodeURIComponent(id)}`), [id]);
+  return <Loaded state={state}>{d => <Open id={id} d={d} reload={state.reload} />}</Loaded>;
+}
+
+const ICONS = { overview: 'overview', structure: 'structure', task: 'tasks', board: 'board', gantt: 'gantt', schedule: 'schedule', members: 'members', chat: 'chat', audit: 'audit', settings: 'settings' };
+function Open({ id, d, reload }) {
+  const { t, nm, lang } = useI18n();
+  const p = d.project, can = x => d.permissions.includes(x);
+  const ctx = { ...d, id, url: `/projects/${p.id}`, reload, can, editable: p.status !== 'archived',
+    level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
+  const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ['members', 'members']] : []),
+    ...(can('chat.use') ? [['chat', 'chat']] : []), ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
+  const base = `/projects/${id}`, items = tabs.map(([to, l]) => ({ to: base + (to && '/' + to), label: l === 'task' ? ctx.level('task') : t(l), icon: ICONS[l], end: !to }));
+  usePlace(JSON.stringify([lang, p.name_ar, p.name_en, p.code, items]), { title: nm(p), to: base, parent: { label: t('projects'), to: '/projects' }, groups: [{ items }],
+    find: can('task.view') ? { url: ctx.url, code: p.code, link: x => `${base}/task/${x.number}` } : null });
   return (
-    <Loaded state={state}>{d => {
-      const p = d.project, can = x => d.permissions.includes(x);
-      const ctx = { ...d, id, url: `/projects/${p.id}`, reload: state.reload, can, editable: p.status !== 'archived',
-        level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
-      const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ['members', 'members']] : []),
-        ...(can('chat.use') ? [['chat', 'chat']] : []), ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
-      return (
-        <>
-          <div className="project-head"><h1>{nm(p)}</h1><bdi className="code">{p.code}</bdi><ProjectStatus status={p.status} /><Tag>{t('role_' + d.role)}</Tag></div>
-          {!ctx.editable && <p className="notice">{t('project_readonly')}</p>}
-          <nav className="tabs" aria-label={nm(p)}>{tabs.map(([to, l]) => <NavLink key={to} to={`/projects/${id}${to && '/' + to}`} end={!to}>{l === 'task' ? ctx.level('task') : t(l)}</NavLink>)}</nav>
-          <Routes>
-            <Route index element={<Overview p={ctx} />} />
-            {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}
-            {can('task.view') && <Route path="tasks" element={<Tasks p={ctx} />} />}
-            {can('task.view') && <Route path="task/:number" element={<Task p={ctx} />} />}
-            {can('task.view') && <Route path="board" element={<Board p={ctx} />} />}
-            {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
-            {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
-            {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
-            {can('chat.use') && <Route path="chat/*" element={<Chat p={ctx} />} />}
-            {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}
-            {can('project.manage') && <Route path="settings" element={<Settings key={p.status} p={ctx} />} />}
-            <Route path="*" element={<Navigate to={`/projects/${id}`} replace />} />
-          </Routes>
-        </>
-      );
-    }}</Loaded>
+    <>
+      <div className="project-head"><h1>{nm(p)}</h1><bdi className="code">{p.code}</bdi><ProjectStatus status={p.status} /><Tag>{t('role_' + d.role)}</Tag></div>
+      {!ctx.editable && <p className="notice">{t('project_readonly')}</p>}
+      <Routes>
+        <Route index element={<Overview p={ctx} />} />
+        {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}
+        {can('task.view') && <Route path="tasks" element={<Tasks p={ctx} />} />}
+        {can('task.view') && <Route path="task/:number" element={<Task p={ctx} />} />}
+        {can('task.view') && <Route path="board" element={<Board p={ctx} />} />}
+        {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
+        {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
+        {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
+        {can('chat.use') && <Route path="chat/*" element={<Chat p={ctx} />} />}
+        {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}
+        {can('project.manage') && <Route path="settings" element={<Settings key={p.status} p={ctx} />} />}
+        <Route path="*" element={<Navigate to={`/projects/${id}`} replace />} />
+      </Routes>
+    </>
   );
 }
 

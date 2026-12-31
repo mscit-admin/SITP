@@ -4,10 +4,10 @@
 .sec-foot { display: flex; gap: .5rem; justify-content: flex-end; }
 .sec-changes { margin-block-end: .9rem; } .sec-changes li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .1rem 1rem; border-block-end: 1px solid var(--line); padding-block: .35rem; }
 .ses-list li { display: flex; align-items: center; justify-content: space-between; gap: .4rem 1rem; flex-wrap: wrap; border-block-start: 1px solid var(--line); padding-block: .6rem; }
-.ses-user td { background: var(--bg); } .ses-table td { vertical-align: middle; }
+.ses-user td { background: var(--side); } .ses-table td { vertical-align: middle; }
 .ses-card { margin-block-start: 1rem; }
 @media (max-width: 760px) {        /* each session a block, so its button is in view */
   .ses-table, .ses-table tbody, .ses-table tr, .ses-table td { display: block; } .ses-table thead, .ses-table td:empty { display: none; }
   .ses-table tr { padding: .5rem .8rem; } .ses-table td { padding: .1rem 0; } .ses-table tbody tr + tr { border-block-start: 1px solid var(--line); } .ses-table tbody tr + tr td { border: 0; }
-  .ses-table td[data-label] { display: flex; justify-content: space-between; } .ses-table td[data-label]::before { content: attr(data-label); color: var(--muted); } .ses-user { background: var(--bg); }
+  .ses-table td[data-label] { display: flex; justify-content: space-between; } .ses-table td[data-label]::before { content: attr(data-label); color: var(--muted); } .ses-user { background: var(--side); }
 }

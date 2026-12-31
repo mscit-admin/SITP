@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Area, Confirm, Field, Form, Input, Loaded, useLoad, useToast } from '../../components/ui.jsx';
+import Icon from '../../components/Icon.jsx';
 import { builtIn, useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { DEFAULT_ICON, Logo, contrast, isColor, readable, shades, useBranding } from '../../lib/branding.jsx';
@@ -130,7 +131,7 @@ function Picture({ kind, value, onChange }) {
   );
 }
 
-// Uses the classes of the real top bar and sign-in page, so it cannot drift from them.
+// Uses the classes of the real sidebar and sign-in page, so it cannot drift from them.
 function Preview({ brand, lang }) {
   const { t } = useI18n(), name = brand['name_' + lang].trim() || builtIn(lang), message = brand['message_' + lang].trim();
   return (
@@ -138,7 +139,7 @@ function Preview({ brand, lang }) {
       <p className="muted small">{t('br_top')}</p>
       <div className="br-shot" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>
         <div className="br-tab"><img src={brand.icon ?? DEFAULT_ICON} alt="" /><span>{name}</span></div>
-        <div className="top"><span className="brand"><Logo src={brand.logo} />{name}</span><span>{builtIn(lang, 'projects')}</span></div>
+        <div className="br-side-shot side-like"><span className="side-brand">{brand.logo ? <Logo src={brand.logo} /> : <span className="side-mark">{[...name.trim()][0]}</span>}<strong>{name}</strong></span><span className="side-link active"><Icon name="projects" /><span>{builtIn(lang, 'projects')}</span></span></div>
       </div>
       <p className="muted small">{t('br_signin')}</p>
       <div className="br-shot" dir={lang === 'ar' ? 'rtl' : 'ltr'} lang={lang}>

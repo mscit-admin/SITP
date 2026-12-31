@@ -7,7 +7,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
 const JPEG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(60, 7)]);
 const WEBP = Buffer.concat([Buffer.from('RIFF\x40\0\0\0WEBPVP8 ', 'latin1'), Buffer.alloc(60, 9)]);
 const b64 = b => b.toString('base64');
-const BUILT_IN = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: '#0e4a5a', logo: null, icon: null };
+const BUILT_IN = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: '#171717', logo: null, icon: null };
 
 let t, admin, user, anyone, server;
 before(async () => {
@@ -56,7 +56,7 @@ test('names and message: cleaned, limited, audited; unknown fields refused', asy
 });
 
 test('colour: strict format and at least 4.5:1 with white', async () => {
-  for (const color of ['red', '#fff', '#12345g', '#1234567', '#0e4a5a;x', ' #0e4a5a', 5, null]) assert.equal((await admin.patch('/branding', { color })).data.error, 'invalid_field', String(color));
+  for (const color of ['red', '#fff', '#12345g', '#1234567', '#171717;x', ' #171717', 5, null]) assert.equal((await admin.patch('/branding', { color })).data.error, 'invalid_field', String(color));
   const low = await admin.patch('/branding', { color: '#777777' });                 // 4.478:1, not to be shown as 4.5
   assert.deepEqual([low.status, low.data.error, low.data.ratio], [400, 'low_contrast', 4.47]);
   assert.equal((await admin.patch('/branding', { color: '#ffffff' })).data.ratio, 1);
@@ -103,7 +103,7 @@ test('restore defaults: everything back, audited without bytes', async () => {
   assert.deepEqual((await anyone.get('/branding')).data, BUILT_IN);
   assert.equal((await raw('/branding/logo')).status, 404);
   const row = await lastAudit();
-  assert.deepEqual([row.new_value.logo, row.new_value.color, row.old_value.color], ['', '#0e4a5a', '#7a1f5c']);
+  assert.deepEqual([row.new_value.logo, row.new_value.color, row.old_value.color], ['', '#171717', '#7a1f5c']);
   assert.match(row.old_value.logo, /^PNG, /);
   assert.equal((await admin.get('/audit/verify')).data.ok, true);
 });

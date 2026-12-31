@@ -4,7 +4,7 @@ import { sha256 } from './crypto.js';
 import { getSettings } from './settings.js';
 
 export const KEY = 'branding';
-export const DEFAULTS = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: '#0e4a5a', logo: '', icon: '' };
+export const DEFAULTS = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: '#171717', logo: '', icon: '' };
 export const IMAGES = ['logo', 'icon'];
 const MAX_KB = 64;                                       // as base64 still inside the 100 kB of a JSON body
 

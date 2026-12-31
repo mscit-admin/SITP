@@ -9,5 +9,5 @@
 .perm-save { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; position: sticky; inset-block-end: 0; background: var(--bg); padding-block: .6rem; }
 @media (max-width: 560px) {
   .users .row { flex-wrap: nowrap; } .users .row .btn { white-space: nowrap; } .memberships th, .memberships td { padding: .5rem .35rem; white-space: normal; } .memberships select { padding-inline: .3rem; max-inline-size: 6.8rem; }
-  .perms th, .perms td { padding: .5rem .3rem; } .perms td, .perms thead th + th { inline-size: 3.6rem; white-space: normal; } .perms th[scope=row] .muted { display: none; }
+  .perms { font-size: .9rem; } .perms th, .perms td { padding: .5rem .2rem; } .perms td, .perms thead th + th { inline-size: 3.6rem; white-space: normal; } .perms th[scope=row] .muted { display: none; }
 }

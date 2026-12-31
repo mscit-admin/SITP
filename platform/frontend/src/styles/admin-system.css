@@ -1,6 +1,6 @@
 /* announcements under the top bar */
 .ann-bar li { background: var(--accent-soft); border-block-end: 1px solid var(--line); } .ann-bar li.warning { background: var(--warn-soft); color: var(--warn); }
-.ann-bar li > div { display: flex; align-items: flex-start; gap: .75rem; max-inline-size: 1180px; margin-inline: auto; padding: .5rem 1.25rem; } .ann-bar p { flex: 1; min-inline-size: 0; margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .ann-bar .btn { flex: none; color: var(--text); }
+.ann-bar li > div { display: flex; align-items: flex-start; gap: .75rem; padding: .45rem 1.75rem; } .ann-bar p { flex: 1; min-inline-size: 0; margin: 0; white-space: pre-line; overflow-wrap: anywhere; } .ann-bar .btn { flex: none; color: var(--text); }
 .ann-text { min-inline-size: 14rem; } .ann-text p { margin: 0; }
 
 /* system status */

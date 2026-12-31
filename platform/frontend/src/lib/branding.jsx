@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import '../styles/branding.css';
 import { api } from './api.js';
 
-export const DEFAULT_COLOR = '#0e4a5a';
+export const DEFAULT_COLOR = '#171717';
 export const DEFAULT_ICON = '/favicon.svg';
 const DEFAULTS = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: DEFAULT_COLOR, logo: null, icon: null };
 
@@ -21,9 +21,9 @@ export function readable(color, ...backgrounds) {
 // accent: fills under white text; dark: their hover; soft: light backgrounds; ink: the accent as text on light backgrounds
 export function shades(color) {
   const v = (accent, dark, soft, ink) => ({ '--accent': accent, '--accent-dark': dark, '--accent-soft': soft, '--accent-ink': ink });
-  if (color === DEFAULT_COLOR) return v(color, '#0a3844', '#e2eef1', color);             // as in app.css
+  if (color === DEFAULT_COLOR) return v(color, '#383838', '#ededed', color);             // as in app.css
   const soft = hex(rgb(color).map(x => 255 - (255 - x) * 0.11));
-  return v(color, hex(rgb(color).map(x => x * 0.76)), soft, readable(color, soft, '#f3f6f7'));
+  return v(color, hex(rgb(color).map(x => x * 0.76)), soft, readable(color, soft, '#f8f8f8'));
 }
 
 // ---- what is shown now ----

@@ -1,6 +1,6 @@
 {
   "name": "pmp-frontend",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Software projects management platform: web UI (React + Vite), Arabic / English",
   "type": "module",
@@ -13,7 +13,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource/cairo": "^5.3.1",
+    "@fontsource-variable/inter": "^6.0.2",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-router-dom": "^7.18.8"

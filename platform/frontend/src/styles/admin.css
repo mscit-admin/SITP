@@ -1,8 +1,3 @@
-/* administration frame */
-.adm { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 2rem; align-items: start; }
-.adm-menu { display: grid; gap: .9rem; position: sticky; inset-block-start: 1rem; } .adm-menu p { margin: 0 0 .15rem; padding-inline: .7rem; font-weight: 600; } .adm-menu > div { display: grid; }
-.adm-menu a { padding: .35rem .7rem; border-radius: 6px; color: inherit; text-decoration: none; } .adm-menu a:hover { background: var(--accent-soft); } .adm-menu a.active { background: var(--accent); color: #fff; font-weight: 600; }
-.adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: .8rem; } .adm-cards a { display: grid; gap: .2rem; block-size: 100%; align-content: start; color: inherit; text-decoration: none; } .adm-cards a:hover { border-color: var(--accent); }
-@media (max-width: 760px) {
-  .adm { grid-template-columns: minmax(0, 1fr); gap: 1rem; } .adm-menu { position: static; display: flex; overflow-x: auto; gap: .3rem; } .adm-menu > div { display: flex; } .adm-menu p { display: none; } .adm-menu a { white-space: nowrap; }
-}
+/* administration overview */
+.adm-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: .8rem; } .adm-cards a { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; block-size: 100%; align-content: start; color: inherit; text-decoration: none; padding: .9rem 1rem; } .adm-cards a:hover { background: var(--hover); }
+.adm-cards .icon { margin-block-start: .25rem; color: var(--muted); } .adm-cards strong { font-weight: 500; } .adm-cards a > .muted { grid-column: 2; font-size: .92rem; }

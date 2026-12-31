@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useLive } from '../lib/live.jsx';
 import { count, useSoon } from './chat/shared.js';
+import Icon from './Icon.jsx';
 
 // The link to the conversations, for those who take part in them, with the number of unread messages: read at every signal and, in case one is missed,
 // every two minutes.
@@ -17,5 +18,5 @@ export default function ChatBadge() {
     const id = setInterval(() => { if (!document.hidden) read(); }, 120_000);
     return () => clearInterval(id);
   }, [read]);
-  return open && <NavLink to="/chat">{t('chat')}{n > 0 && <> <span className="count num" aria-label={t('chat_unread', { n: count(n) })}>{count(n)}</span></>}</NavLink>;
+  return open && <li><NavLink to="/chat" title={t('chat')}><Icon name="chat" /><span>{t('chat')}</span>{n > 0 && <> <span className="count num" aria-label={t('chat_unread', { n: count(n) })}>{count(n)}</span></>}</NavLink></li>;
 }

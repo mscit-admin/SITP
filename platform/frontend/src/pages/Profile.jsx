@@ -33,7 +33,7 @@ export default function Profile() {
   const close = () => { setDialog(null); refresh(); };
   return (
     <>
-      <h1>{t('profile')}</h1>
+      <div className="head"><h1>{t('profile')}</h1></div>
       <p className="muted">{user.full_name} · <bdi>{user.username}</bdi>{user.email && <> · <bdi>{user.email}</bdi></>}</p>
       <div className="two-col">
         <section className="card"><h2>{t('change_password')}</h2><ChangePassword onDone={() => show(t('password_changed'))} /></section>
