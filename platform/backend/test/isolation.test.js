@@ -41,7 +41,7 @@ test('a project of others answers exactly like one that does not exist, on every
     ...[['groups', A.group], ['components', A.comp], ['tasks', A.task], ['milestones', A.milestone]].flatMap(([k, x]) => [['POST', '/' + k, {}],
       ['POST', `/${k}/${x.id}/archive`, {}], ['POST', `/${k}/${x.id}/restore`, {}]]),
     ['PATCH', `/groups/${A.group.id}`, { weight: 2 }], ['PATCH', `/components/${A.comp.id}`, { weight: 2 }],
-    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['GET', '/plan'], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }]];
+    ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['GET', '/plan'], ['GET', '/tasks/number/1'], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }]];
   for (const [m, path, body] of routes) {
     const theirs = await c.call(m, A.url + path, body), none = await c.call(m, '/projects/999999' + path, body);
     assert.equal(theirs.status, 404, `${m} ${path}`);

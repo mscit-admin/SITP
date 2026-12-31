@@ -6,6 +6,9 @@ import { auditPage } from '../services/auditlog.js';
 import { audit, diff } from '../services/logs.js';
 import { overdueCounts, statusCounts, trees } from '../services/structure.js';
 import { bad, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
+import attachments from './attachments.js';
+import checklist from './checklist.js';
+import labelRoutes from './labels.js';
 import members from './members.js';
 import structure from './structure.js';
 
@@ -93,6 +96,7 @@ scoped.patch('/', need('project.manage'), async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
+scoped.use(labelRoutes, checklist, attachments);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

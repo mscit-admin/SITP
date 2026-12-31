@@ -8,8 +8,10 @@ import { base32Encode, totp, verifyTotp } from '../src/services/totp.js';
 import { messages as base } from '../../frontend/src/i18n/messages.js';
 
 // the same merge as i18n/index.jsx
-const adminTexts = new URL('../../frontend/src/i18n/admin/', import.meta.url);
-const parts = await Promise.all(fs.readdirSync(adminTexts).map(f => import(new URL(f, adminTexts).href)));
+const parts = await Promise.all(['admin', 'task'].flatMap(d => {
+  const dir = new URL(`../../frontend/src/i18n/${d}/`, import.meta.url);
+  return fs.readdirSync(dir).map(f => import(new URL(f, dir).href));
+}));
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 test('weighted progress: relative weights; empty and zero-weight parts are left out', () => {

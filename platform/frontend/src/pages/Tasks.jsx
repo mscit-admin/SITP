@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
-import { Check, Confirm, Dialog, Filter, Form, Area, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
+import Notes from '../components/Notes.jsx';
+import { Check, Confirm, Dialog, Filter, Form, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
@@ -83,7 +84,8 @@ export default function Tasks({ p }) {
       ) : <p className="empty muted">{t('no_tasks')}</p>)}</Loaded>
       {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => setForm(null)} onSaved={changed} />}
       {planning && <PlanForm p={p} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async n => { setPlanning(false); show(t('plan_done', { n })); await changed(); }} />}
-      {notes && <Notes p={p} task={notes} canAdd={progress && !notes.archived_at} onClose={() => { setNotes(null); list.reload(); }} />}
+      {notes && <Dialog title={`${t('notes')}: ${nm(notes, 'title')}`} onClose={() => { setNotes(null); list.reload(); }}>{notes.description && <p className="pre muted">{notes.description}</p>}<Notes p={p} task={notes} canAdd={progress && !notes.archived_at} />
+        <div className="dialog-actions"><button className="btn" onClick={() => { setNotes(null); list.reload(); }}>{t('close')}</button></div></Dialog>}
       {ask && <Confirm title={t('archive_ask', { name: nm(ask, 'title') })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(null)} onConfirm={() => act(ask, 'archive')} />}
     </>
   );
@@ -118,20 +120,4 @@ function Percent({ value, disabled, label, onSave }) {
   const [v, set] = useState(String(value));
   const save = () => { const n = Number(v); if (v === '' || !Number.isInteger(n) || n < 0 || n > 100) set(String(value)); else if (n !== value) onSave(n); };
   return <input className="percent" type="number" min={0} max={100} step={1} aria-label={label} disabled={disabled} value={v} onChange={e => set(e.target.value)} onBlur={save} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
-}
-
-function Notes({ p, task, canAdd, onClose }) {
-  const { t, nm, time } = useI18n();
-  const url = itemUrl(p, 'task', task.id) + '/notes';
-  const state = useLoad(() => api.get(url), [url]);
-  const [text, setText] = useState('');
-  return (
-    <Dialog title={`${t('notes')}: ${nm(task, 'title')}`} onClose={onClose}>
-      {task.description && <p className="pre muted">{task.description}</p>}
-      {canAdd && <Form submit={t('add_note')} onSubmit={async () => { await api.post(url, { text }); setText(''); await state.reload(); }}>
-        <Area label={t('write_note')} required maxLength={4000} value={text} onChange={setText} /><small className="muted">{t('notes_kept')}</small></Form>}
-      <Loaded state={state}>{({ notes }) => (notes.length ? <ul className="notes">{notes.map(n => <li key={n.id}><p className="pre" dir="auto">{n.text}</p><small className="muted">{n.by_name} · {time(n.at)}</small></li>)}</ul> : <p className="muted">{t('no_notes')}</p>)}</Loaded>
-      <div className="dialog-actions"><button className="btn" onClick={onClose}>{t('close')}</button></div>
-    </Dialog>
-  );
 }

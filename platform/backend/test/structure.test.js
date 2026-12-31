@@ -68,6 +68,14 @@ test('archiving: hides what is below, blocks changes there, and is undone top do
   assert.equal((await admin.get(url)).data.groups.some(z => z.archived_at), false);
 });
 
+test('numbers: one after the other in each project, also when added at once; an archived task keeps its own', async () => {
+  const xs = await Promise.all(Array.from({ length: 8 }, () => task(c2))), all = (await t.pool.query('SELECT number FROM tasks ORDER BY number')).rows.map(x => x.number);
+  assert.deepEqual(all, all.map((_, i) => i + 1));
+  await admin.post(`${url}/tasks/${xs[0].id}/archive`);
+  assert.equal((await admin.get(`${url}/tasks/number/${xs[0].number}`)).data.task.id, xs[0].id);
+  assert.equal((await admin.get(url + '/tasks/number/9999')).data.error, 'task_not_found');
+});
+
 test('notes: kept in order with their author, never changed or removed', async () => {
   const x = await task(c2);
   await admin.post(`${url}/tasks/${x.id}/notes`, { text: ' first \u202E' });

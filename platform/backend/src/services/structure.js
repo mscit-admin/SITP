@@ -110,10 +110,11 @@ const TASK_FROM = `FROM tasks t
   JOIN components c ON c.project_id = t.project_id AND c.id = t.component_id
   JOIN groups g ON g.project_id = c.project_id AND g.id = c.group_id`;
 
-export async function listTasks(db, projectId, { componentId, groupId, search, testStatus, reviewStatus, assigneeId, schedule, archived, limit, offset }) {
+export async function listTasks(db, projectId, { number, componentId, groupId, search, testStatus, reviewStatus, assigneeId, schedule, archived, limit, offset }) {
   const cal = await loadCalendar(db), day = today();
   const where = ['t.project_id = $1'], p = [projectId];
   const add = (sql, v) => { p.push(v); where.push(sql.replaceAll('?', '$' + p.length)); };
+  if (number) add('t.number = ?', number);
   if (componentId) add('t.component_id = ?', componentId);
   if (groupId) add('c.group_id = ?', groupId);
   if (testStatus) add('t.test_status = ?', testStatus);

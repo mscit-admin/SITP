@@ -9,6 +9,7 @@ import Gantt from './Gantt.jsx';
 import Members from './Members.jsx';
 import Schedule from './Schedule.jsx';
 import Structure from './Structure.jsx';
+import Task from './Task.jsx';
 import Tasks from './Tasks.jsx';
 
 const STATUSES = ['planning', 'active', 'on_hold', 'done', 'archived'];
@@ -34,6 +35,7 @@ export default function Project() {
             <Route index element={<Overview p={ctx} />} />
             {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}
             {can('task.view') && <Route path="tasks" element={<Tasks p={ctx} />} />}
+            {can('task.view') && <Route path="task/:number" element={<Task p={ctx} />} />}
             {can('task.view') && <Route path="board" element={<Board p={ctx} />} />}
             {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
             {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}

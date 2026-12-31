@@ -9,7 +9,7 @@ import { audit } from '../services/logs.js';
 import { notifyAssigned } from '../services/notifications.js';
 import { planOf, setDependencies } from '../services/plan.js';
 import { addNote, create, labelOf, listNotes, listTasks, scheduleOf, setArchived, update } from '../services/structure.js';
-import { bad, date, forbidden, id, idParam, integer, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
+import { bad, date, forbidden, id, idParam, integer, notFound, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
 
 const r = Router();
 const TEST = ['not_tested', 'passed', 'failed', 'retest'];
@@ -191,6 +191,13 @@ r.get('/tasks', need('task.view'), async (req, res) => {
     schedule: optEnum(q.schedule, ['overdue', 'at_risk', 'on_track', 'no_date', 'done'], 'schedule'),
     archived: q.archived === '1', limit: Math.max(1, page(q.limit, 50, 200)), offset: page(q.offset, 0, 1e7),
   }));
+});
+
+// One task by its number (the 125 of ERP-125), also an archived one.
+r.get('/tasks/number/:n', need('task.view'), async (req, res) => {
+  const { tasks } = await listTasks({ query }, req.scope.projectId, { number: idParam(req.params.n), archived: true, limit: 1, offset: 0 });
+  if (!tasks.length) throw notFound('task_not_found');
+  res.json({ task: tasks[0] });
 });
 
 r.get('/schedule', need('task.view'), async (req, res) => res.json(await scheduleOf({ query }, req.scope.project)));
