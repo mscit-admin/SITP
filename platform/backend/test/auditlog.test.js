@@ -198,7 +198,7 @@ test('every event, action and type of item written by the server has a text in b
   for (const m of src.matchAll(/\bentity: '([a-z_]+)'/g)) keys.push('ent_' + m[1]);
   keys.push('ent_audit_log', 'ent_auth_log', 'act_archive', 'act_restore', 'act_note', 'act_create_admin', 'act_import');
   for (const l of ['ar', 'en']) assert.deepEqual([...new Set(keys)].filter(k => !texts[l][k]), [], l);
-  const own = await import(new URL('audit.js', dir));
+  const own = await import(new URL('audit.js', new URL("../../frontend/src/i18n/admin/", import.meta.url)));
   assert.deepEqual(Object.keys(own.ar).sort(), Object.keys(own.en).sort());
 });
 
