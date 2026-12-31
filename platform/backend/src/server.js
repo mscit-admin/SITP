@@ -3,6 +3,7 @@ import { assertConfig, config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
 import { cleanUploads } from './services/attachments.js';
+import { closeStreams } from './services/live.js';
 import { logger } from './services/logs.js';
 import { runHourly } from './services/notifications.js';
 import { dummyHash } from './services/passwords.js';
@@ -30,6 +31,7 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
     if (stopping) return;
     stopping = true;
     logger.info(`${sig}: stopping`);
+    closeStreams();                                     // open pages connect again by themselves
     server.close(() => pool.end().then(() => process.exit(0)));
     setTimeout(() => process.exit(0), 10_000).unref();
   });

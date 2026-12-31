@@ -5,6 +5,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { AuditList } from './admin/Audit.jsx';
 import Board from './Board.jsx';
+import Chat from './Chat.jsx';
 import Gantt from './Gantt.jsx';
 import Members from './Members.jsx';
 import Schedule from './Schedule.jsx';
@@ -25,7 +26,7 @@ export default function Project() {
       const ctx = { ...d, id, url: `/projects/${p.id}`, reload: state.reload, can, editable: p.status !== 'archived',
         level: l => p.labels?.[`${l}_${lang}`] || p.labels?.[`${l}_ar`] || t(l) };
       const tabs = [['', 'overview'], ...(can('task.view') ? [['structure', 'structure'], ['tasks', 'task'], ['board', 'board'], ['gantt', 'gantt'], ['schedule', 'schedule'], ['members', 'members']] : []),
-        ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
+        ...(can('chat.use') ? [['chat', 'chat']] : []), ...(can('audit.view') ? [['audit', 'audit']] : []), ...(can('project.manage') ? [['settings', 'settings']] : [])];
       return (
         <>
           <div className="project-head"><h1>{nm(p)}</h1><bdi className="code">{p.code}</bdi><ProjectStatus status={p.status} /><Tag>{t('role_' + d.role)}</Tag></div>
@@ -40,6 +41,7 @@ export default function Project() {
             {can('task.view') && <Route path="gantt" element={<Gantt p={ctx} />} />}
             {can('task.view') && <Route path="schedule" element={<Schedule p={ctx} />} />}
             {can('task.view') && <Route path="members" element={<Members p={ctx} />} />}
+            {can('chat.use') && <Route path="chat/*" element={<Chat p={ctx} />} />}
             {can('audit.view') && <Route path="audit" element={<AuditList url={ctx.url + '/audit'} />} />}
             {can('project.manage') && <Route path="settings" element={<Settings key={p.status} p={ctx} />} />}
             <Route path="*" element={<Navigate to={`/projects/${id}`} replace />} />

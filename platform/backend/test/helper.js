@@ -53,5 +53,5 @@ export async function start(env = {}) {
     await admin.query(`DROP DATABASE ${name} WITH (FORCE)`);
     await admin.end();
   };
-  return { pool, addUser, client, signIn, stop };
+  return { base, pool, addUser, client, signIn, stop };
 }

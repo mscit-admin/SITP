@@ -34,6 +34,8 @@ const LIVE = `s.revoked_at IS NULL AND s.expires_at > now() AND s.created_at > n
   AND s.last_seen_at > now() - make_interval(mins => $2)`;
 const limits = async () => { const p = await policy(); return [p.session_hours, p.idle_minutes]; };
 
+export const sessionIsLive = async id => (await query(`SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE ${LIVE} AND s.id = $3 AND u.is_active`, [...await limits(), id])).rowCount > 0;
+
 // → live sessions, of one user or of all, also those that wait for the second step
 export const liveSessions = async (userId = null) => (await query(`SELECT s.id, s.user_id, s.mfa_stage, s.ip, s.user_agent, s.created_at, s.last_seen_at,
     u.username, u.full_name FROM sessions s JOIN users u ON u.id = s.user_id

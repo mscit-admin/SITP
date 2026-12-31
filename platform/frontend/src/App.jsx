@@ -4,8 +4,11 @@ import { useI18n } from './i18n/index.jsx';
 import { api } from './lib/api.js';
 import { Logo, useBranding } from './lib/branding.jsx';
 import { useSession } from './lib/session.jsx';
+import ChatBadge from './components/ChatBadge.jsx';
+import Live, { useLive } from './lib/live.jsx';
 import AnnouncementBar from './components/AnnouncementBar.jsx';
 import Admin from './pages/admin/Admin.jsx';
+import Chat from './pages/Chat.jsx';
 import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
 import Project from './pages/Project.jsx';
@@ -18,11 +21,13 @@ export function LangButton({ save = false }) {
   return <button className="link" lang={next} onClick={() => { setLang(next); if (save) api.put('/auth/language', { language: next }).catch(() => {}); }}>{t('other_lang')}</button>;
 }
 
-// Number of unread notifications: read at every page change and every two minutes.
+// Number of unread notifications: read at every page change, at every signal and, in case one is missed, every two minutes.
 function Bell() {
   const { t } = useI18n(), { pathname } = useLocation(), [n, setN] = useState(0);
+  const read = () => api.get('/me/notifications/count').then(r => setN(r.unread), () => {});
+  useLive('notifications', read);
+  useLive('sync', read);
   useEffect(() => {
-    const read = () => api.get('/me/notifications/count').then(r => setN(r.unread), () => {});
     read();
     const id = setInterval(() => { if (!document.hidden) read(); }, 120_000);
     window.addEventListener('pmp:read', read);
@@ -43,11 +48,13 @@ export default function App() {
   }
   return (
     <>
+      <Live userId={s.user.id} />
       <header className="top">
         <NavLink to="/projects" className="brand"><Logo src={brand.logo} />{t('app')}</NavLink>
         <nav aria-label={t('main_menu')}>
           <NavLink to="/projects">{t('projects')}</NavLink>
           <NavLink to="/my-tasks">{t('my_tasks')}</NavLink>
+          <NavLink to="/chat">{t('chat')}<ChatBadge /></NavLink>
           {s.user.is_system_admin && <NavLink to="/admin">{t('administration')}</NavLink>}
         </nav>
         <div className="top-end">
@@ -64,6 +71,7 @@ export default function App() {
           <Route path="/projects/:id/*" element={<Project />} />
           {s.user.is_system_admin && <Route path="/admin/*" element={<Admin />} />}
           {['users', 'audit', 'calendar'].map(p => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
+          <Route path="/chat/*" element={<Chat />} />
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />

@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { loadCalendar, today } from '../services/calendar.js';
 import { TASK_LABELS } from '../services/labels.js';
+import { openStream } from '../services/live.js';
 import { listNotifications, unreadCount } from '../services/notifications.js';
 import { taskSchedule } from '../services/schedule.js';
 import { LIVE_TASKS } from '../services/structure.js';
@@ -18,6 +19,8 @@ r.get('/tasks', async (req, res) => {
     ORDER BY t.planned_due NULLS LAST, t.id LIMIT 500`, [req.user.id])).rows;
   res.json({ tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) });
 });
+
+r.get('/live', openStream);
 
 r.get('/notifications', async (req, res) => res.json({ rows: await listNotifications(req.user.id) }));
 r.get('/notifications/count', async (req, res) => res.json({ unread: await unreadCount(req.user.id) }));

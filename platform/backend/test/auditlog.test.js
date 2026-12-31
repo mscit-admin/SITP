@@ -185,7 +185,7 @@ test('administrators only; the trail of one project is unchanged', async () => {
 
 test('every event, action and type of item written by the server has a text in both languages', async () => {
   const texts = { ar: { ...messages.ar }, en: { ...messages.en } };
-  for (const d of ['admin', 'task']) {
+  for (const d of ['admin', 'task', 'talk']) {
     const dir = new URL(`../../frontend/src/i18n/${d}/`, import.meta.url);
     for (const f of fs.readdirSync(dir)) { const m = await import(new URL(f, dir)); Object.assign(texts.ar, m.ar); Object.assign(texts.en, m.en); }
   }

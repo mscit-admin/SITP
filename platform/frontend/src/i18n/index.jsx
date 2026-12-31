@@ -7,11 +7,13 @@ import * as adminShell from './admin/shell.js';
 import * as adminSystem from './admin/system.js';
 import * as adminUsers from './admin/users.js';
 import { messages as base } from './messages.js';
+import * as talkChat from './talk/chat.js';
+import * as talkWatch from './talk/watch.js';
 import * as taskDetail from './task/detail.js';
 import * as taskFields from './task/fields.js';
 import * as taskFiles from './task/files.js';
 
-const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, taskFields, taskDetail, taskFiles];
+const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, taskFields, taskDetail, taskFiles, talkChat, talkWatch];
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 export const builtIn = (lang, key = 'app') => messages[lang][key];        // before the changes of the branding page

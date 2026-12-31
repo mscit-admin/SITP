@@ -8,7 +8,7 @@ import { base32Encode, totp, verifyTotp } from '../src/services/totp.js';
 import { messages as base } from '../../frontend/src/i18n/messages.js';
 
 // the same merge as i18n/index.jsx
-const parts = await Promise.all(['admin', 'task'].flatMap(d => {
+const parts = await Promise.all(['admin', 'task', 'talk'].flatMap(d => {
   const dir = new URL(`../../frontend/src/i18n/${d}/`, import.meta.url);
   return fs.readdirSync(dir).map(f => import(new URL(f, dir).href));
 }));

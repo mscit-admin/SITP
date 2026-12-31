@@ -33,9 +33,9 @@ after(() => t.stop());
 
 test('defaults are what the roles could do before; only administrators read or change them', async () => {
   const perms = async who => (await c[who].get(A.url)).data.permissions.sort();
-  assert.deepEqual(await perms('mgr'), ['audit.view', 'members.manage', 'project.manage', 'project.view', 'structure.edit', 'task.approve', 'task.progress', 'task.progress.any', 'task.view', 'time.set']);
-  assert.deepEqual(await perms('member'), ['project.view', 'task.progress', 'task.view']);
-  assert.deepEqual(await perms('observer'), ['project.view', 'task.view']);
+  assert.deepEqual(await perms('mgr'), ['audit.view', 'chat.use', 'members.manage', 'project.manage', 'project.view', 'structure.edit', 'task.approve', 'task.progress', 'task.progress.any', 'task.view', 'time.set']);
+  assert.deepEqual(await perms('member'), ['chat.use', 'project.view', 'task.progress', 'task.view']);
+  assert.deepEqual(await perms('observer'), ['chat.use', 'project.view', 'task.view']);
   assert.deepEqual(await perms('client'), ['project.view']);
   assert.ok((await admin.get(A.url)).data.permissions.includes('managers.appoint'));
   for (const who of ['mgr', 'member', 'client']) {
@@ -98,7 +98,7 @@ test('a value written past the page cannot go beyond the limits either', async (
   forgetSettings();
   assert.deepEqual((await c.client.get(A.url)).data.permissions, ['project.view']);
   for (const p of ['/tasks', '/audit', '/members']) assert.equal((await c.client.get(A.url + p)).status, 403);
-  assert.deepEqual((await c.member.get(A.url)).data.permissions, ['project.view', 'task.view', 'task.progress']);
+  assert.deepEqual((await c.member.get(A.url)).data.permissions, ['project.view', 'task.view', 'task.progress', 'chat.use']);
   assert.equal((await c.mgr.get(A.url + '/tasks')).status, 200);
   assert.equal((await c.mgr.post(A.url + '/members', { user_id: id.outsider, role: 'manager' })).status, 403);
   await t.pool.query(`DELETE FROM app_settings WHERE key = 'permissions'`);

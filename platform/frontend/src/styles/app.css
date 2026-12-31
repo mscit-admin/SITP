@@ -116,3 +116,4 @@ h2 > span > small { font-weight: 400; font-size: .8rem; }
   .overview { grid-template-columns: 1fr; } .components li { grid-template-columns: 1fr auto; } .components .c-name { grid-column: 1 / -1; } .top-end { margin-inline-start: 0; }
   .g-names { inline-size: 8.5rem; } .board { grid-template-columns: repeat(var(--n), 80vw); }
 }
+.mention { background: var(--accent-soft); color: var(--accent-ink); border-radius: 4px; padding: 0 .2rem; font-weight: 600; }
