@@ -17,7 +17,7 @@ export function SessionProvider({ children }) {
   // setLang only writes state: the provider's identity change must not reload the session
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  useEffect(() => { refresh(); setSignedOutHandler(() => setState({ stage: 'signed_out', expired: true })); }, [refresh]);
-  const signOut = async () => { await api.post('/auth/logout').catch(() => {}); setState({ stage: 'signed_out' }); };
+  useEffect(() => { refresh(); setSignedOutHandler(() => setState(s => ({ stage: 'signed_out', forgot: s.forgot, expired: true }))); }, [refresh]);
+  const signOut = async () => { await api.post('/auth/logout').catch(() => {}); setState(s => ({ stage: 'signed_out', forgot: s.forgot })); };
   return <Ctx.Provider value={{ ...state, refresh, signOut }}>{children}</Ctx.Provider>;
 }

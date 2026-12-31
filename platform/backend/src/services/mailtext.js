@@ -8,6 +8,8 @@ const TEXT = {
     why: 'تصلك هذه الرسالة لأن لك حسابًا في {app}.', choose: 'اختر ما يصلك بالبريد',
     invite: 'حسابك في {app}', invite_intro: 'أُنشئ لك حساب في {app}. اسم المستخدم: {username}', invite_button: 'اختيار كلمة المرور',
     password: 'كلمة مرور جديدة في {app}', password_intro: 'أرسل إليك مدير النظام رابطًا لاختيار كلمة مرور جديدة. اسم المستخدم: {username}. تبقى كلمتك الحالية صالحة حتى تختار غيرها.', password_button: 'اختيار كلمة مرور جديدة',
+    forgot: 'طلب كلمة مرور جديدة في {app}', forgot_intro: 'طلب أحدهم كلمة مرور جديدة لحسابك. اسم المستخدم: {username}. إن كنت أنت من طلبها فاختر كلمة مرور جديدة من الزر.', forgot_button: 'اختيار كلمة مرور جديدة',
+    forgot_note: 'إن لم تطلبها فتجاهل هذه الرسالة، ولن يتغير شيء: كلمتك الحالية تبقى صالحة. يعمل الرابط مرة واحدة حتى {until}. لا ترسله إلى أحد.',
     link_note: 'يعمل الرابط مرة واحدة حتى {until}. لا ترسله إلى أحد. إن لم تكن تتوقع هذه الرسالة فأبلغ مدير النظام.', copy: 'إن لم يعمل الزر فانسخ هذا العنوان إلى المتصفح:',
     test: 'رسالة تجريبية من {app}', test_intro: 'وصلت هذه الرسالة، فإعدادات البريد تعمل.', test_button: 'فتح المنصة',
     mention: 'إشارة إليك من {who} في {key}', chat_mention: 'إشارة إليك من {who} في قناة {channel}', group_mention: 'إشارة إليك من {who} في القناة الخاصة {group}',
@@ -23,6 +25,8 @@ const TEXT = {
     why: 'You get this email because you have an account in {app}.', choose: 'Choose what you get by email',
     invite: 'Your account in {app}', invite_intro: 'An account was created for you in {app}. Your username: {username}', invite_button: 'Choose a password',
     password: 'New password in {app}', password_intro: 'An administrator sent you a link to choose a new password. Your username: {username}. Your current password works until you choose another.', password_button: 'Choose a new password',
+    forgot: 'New password requested in {app}', forgot_intro: 'Someone asked for a new password for your account. Your username: {username}. If it was you, choose a new password with the button.', forgot_button: 'Choose a new password',
+    forgot_note: 'If it was not you, ignore this email and nothing changes: your current password still works. The link works once, until {until}. Do not send it to anyone.',
     link_note: 'The link works once, until {until}. Do not send it to anyone. If you did not expect this email, tell your administrator.', copy: 'If the button does not work, copy this address to your browser:',
     test: 'Test email from {app}', test_intro: 'This email arrived, so the email settings work.', test_button: 'Open the platform',
     mention: '{who} mentioned you in {key}', chat_mention: '{who} mentioned you in the channel {channel}', group_mention: '{who} mentioned you in the private channel {group}',
@@ -85,5 +89,5 @@ export function newsMail(ctx, user, list, digest = false) {
     items, button: [one ? 'open' : 'all'], address: one ? items[0].url : ctx.base + '/notifications', footer: true });
 }
 export const linkMail = (ctx, user, kind, token, until) => shell(ctx, { subject: [kind], intro: [['hello', { name: user.full_name }], [kind + '_intro', { username: user.username }]], button: [kind + '_button'],
-  note: ['link_note', { until: wall(ctx.lang, until, { dateStyle: 'medium', timeStyle: 'short' }) }], address: `${ctx.base}/set-password#${token}` });
+  note: [kind === 'forgot' ? 'forgot_note' : 'link_note', { until: wall(ctx.lang, until, { dateStyle: 'medium', timeStyle: 'short' }) }], address: `${ctx.base}/set-password#${token}` });
 export const testMail = ctx => shell(ctx, { subject: ['test'], intro: [['test_intro']], button: ['test_button'], address: ctx.base });

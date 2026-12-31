@@ -23,7 +23,7 @@ export const ar = {
   err_mail_host: 'لم يُعثر على خادم بهذا العنوان.', err_mail_timeout: 'لم يرد خادم البريد في الوقت المحدد. تأكد من المنفذ والتشفير، ومن أن مزوّد الخادم لا يحجبه.', err_mail_connect: 'تعذّر الاتصال بخادم البريد على هذا المنفذ.',
   err_mail_refused: 'رفض خادم البريد الرسالة. تأكد من أنه يسمح بعنوان المرسل.', err_mail_recipient: 'رفض خادم البريد عنوان المستلم.', err_mail_failed: 'لم تُرسل الرسالة. السبب في سجل الخدمة على الخادم.',
   err_mail_needs_encryption: 'لا يُرسل اسم المستخدم وكلمة المرور بلا تشفير. اختر STARTTLS أو TLS.', err_email_off: 'إرسال البريد غير مفعّل', err_user_without_email: 'لا يوجد بريد لهذا المستخدم', err_user_disabled: 'الحساب معطّل',
-  err_link_invalid: 'هذا الرابط لم يعد صالحًا: استُخدم أو انتهت مدته أو أُرسل بعده رابط أحدث. اطلب رابطًا جديدًا من مدير النظام.',
+  err_link_invalid: 'هذا الرابط لم يعد صالحًا: استُخدم أو انتهت مدته أو أُرسل بعده رابط أحدث. اطلب رابطًا جديدًا من صفحة الدخول أو من مدير النظام.',
 };
 export const en = {
   adm_email: 'Email', adm_email_d: 'The mail server and the emails the platform sends',
@@ -50,5 +50,5 @@ export const en = {
   err_mail_host: 'No server was found at this address.', err_mail_timeout: 'The mail server did not answer in time. Check the port and encryption, and that your hosting provider does not block it.', err_mail_connect: 'The mail server could not be reached on this port.',
   err_mail_refused: 'The mail server refused the email. Check that it allows the sender address.', err_mail_recipient: 'The mail server refused the address of the recipient.', err_mail_failed: 'The email was not sent. The reason is in the service log on the server.',
   err_mail_needs_encryption: 'A username and password are not sent without encryption. Choose STARTTLS or TLS.', err_email_off: 'Sending email is turned off', err_user_without_email: 'This user has no email address', err_user_disabled: 'The account is disabled',
-  err_link_invalid: 'This link no longer works: it was used, it expired, or a newer one was sent. Ask your administrator for a new link.',
+  err_link_invalid: 'This link no longer works: it was used, it expired, or a newer one was sent. Ask for a new link on the sign-in page, or from your administrator.',
 };

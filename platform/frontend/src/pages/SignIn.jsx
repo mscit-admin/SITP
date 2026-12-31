@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LangButton } from '../components/LangButton.jsx';
 import { Form, Input } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -47,14 +48,15 @@ export default function SignIn() {
 }
 
 function Credentials({ onDone }) {
-  const { t } = useI18n();
+  const { t } = useI18n(), { forgot } = useSession();
   const [username, setUsername] = useState(''), [password, setPassword] = useState('');
   return (
     <><h1>{t('sign_in')}</h1>
       <Form submit={t('sign_in')} onSubmit={async () => { await api.post('/auth/login', { username, password }); await onDone(); }}>
         <Input label={t('username_or_email')} value={username} onChange={setUsername} autoComplete="username" autoCapitalize="none" dir="ltr" required autoFocus />
         <Input label={t('password')} type="password" value={password} onChange={setPassword} autoComplete="current-password" dir="ltr" required />
-      </Form></>
+      </Form>
+      {forgot && <Link className="link" to="/forgot-password">{t('fp_ask')}</Link>}</>
   );
 }
 function Verify({ onDone }) {

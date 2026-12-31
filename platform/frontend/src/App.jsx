@@ -6,6 +6,7 @@ import Shell from './components/Shell.jsx';
 import Live from './lib/live.jsx';
 import Admin from './pages/admin/Admin.jsx';
 import Chat from './pages/Chat.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
 import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
 import Project from './pages/Project.jsx';
@@ -19,6 +20,7 @@ export default function App() {
   if (s.stage === 'loading' || !brand.ready) return <p className="empty muted">{t('loading')}</p>;
   if (pathname === '/set-password') return <SetPassword />;
   if (s.stage === 'error') return <div className="empty" role="alert"><p>{errText(s.error)}</p><button className="btn" onClick={s.refresh}>{t('retry')}</button></div>;
+  if (s.stage === 'signed_out' && s.forgot && pathname === '/forgot-password') return <ForgotPassword />;
   if (s.stage !== 'done') return <SignIn />;
   if (s.user.must_change_password) {
     return <main className="auth"><div className="card"><h1>{t('change_password')}</h1><p>{t('must_change')}</p><ChangePassword onDone={s.refresh} />

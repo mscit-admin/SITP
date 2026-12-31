@@ -6,12 +6,13 @@ import { createSession, endOneSession, endSession, endSessions, liveSessions, re
 import { authLimiter } from '../middleware/common.js';
 import { decrypt, encrypt, recoveryCodes, recoveryHash } from '../services/crypto.js';
 import { clearFailures, isPaused, pausedError, registerFailure, serialize } from '../services/lockout.js';
-import { logAuth } from '../services/logs.js';
-import { dropLinks, linkOwner } from '../services/passwordlinks.js';
+import { logAuth, logger } from '../services/logs.js';
+import { mailSettings } from '../services/mailer.js';
+import { dropLinks, forgot, linkOwner } from '../services/passwordlinks.js';
 import { checkPolicy, dummyHash, hashPassword, verifyPassword } from '../services/passwords.js';
 import { mfaRequired, passwordMin, policy } from '../services/policy.js';
 import { generateSecret, otpauthUri, verifyTotp } from '../services/totp.js';
-import { HttpError, bad, oneOf, parse, str } from '../utils/http.js';
+import { HttpError, bad, oneOf, parse, str, text } from '../utils/http.js';
 
 const r = Router();
 const userKey = id => 'user:' + id;
@@ -157,11 +158,12 @@ r.post('/2fa/recovery-codes', authLimiter, requireAuth, async (req, res) => {
 });
 
 r.get('/me', async (req, res) => {
-  if (!req.user) return res.json({ stage: 'signed_out' });
+  const byEmail = (await mailSettings()).enabled;         // whether the sign-in page offers a new password by email
+  if (!req.user) return res.json({ stage: 'signed_out', forgot: byEmail });
   // password step only: nothing about the account beyond what the 2FA screen needs
-  if (req.session.mfa_stage) return res.json({ stage: req.session.mfa_stage, user: { username: req.user.username, language: req.user.language } });
+  if (req.session.mfa_stage) return res.json({ stage: req.session.mfa_stage, forgot: byEmail, user: { username: req.user.username, language: req.user.language } });
   const left = (await query('SELECT count(*)::int AS n FROM user_recovery_codes WHERE user_id=$1 AND used_at IS NULL', [req.user.id])).rows[0].n, p = await policy();
-  res.json({ stage: 'done', user: { ...req.user, recovery_codes_left: left, mfa_required: mfaRequired(p, req.user),
+  res.json({ stage: 'done', forgot: byEmail, user: { ...req.user, recovery_codes_left: left, mfa_required: mfaRequired(p, req.user),
     password_min: passwordMin(p, req.user.is_system_admin) } });
 });
 
@@ -204,6 +206,13 @@ r.post('/change-password', authLimiter, requireSession, async (req, res) => {
     await logAuth(req, { db, user: u, event: 'password_changed', success: true });
   });
   res.json({ ok: true });
+});
+
+// The same answer at the same moment for every name: nothing is looked up before it is given.
+r.post('/forgot', authLimiter, (req, res) => {
+  const { username } = parse(req.body, { username: text(200, { required: true }) }, { required: ['username'] });
+  res.json({ ok: true });
+  forgot(req, username).catch(e => logger.error({ err: e.message }, 'request for a new password failed'));
 });
 
 // The link of an invitation or of a new password (services/passwordlinks.js). It signs nobody in.

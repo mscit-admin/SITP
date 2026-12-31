@@ -1,6 +1,7 @@
 /* name and logo in the sidebar and on the sign-in page */
 .brand { overflow-wrap: anywhere; } .logo { display: block; object-fit: contain; }
 .auth-head { margin-block-end: 1rem; } .auth-head p { margin: 0; } .auth-head .side-mark { inline-size: 2.6rem; block-size: 2.6rem; border-radius: 10px; font-size: 1.2rem; margin-block-end: .8rem; } .auth-head .logo { max-block-size: 5rem; max-inline-size: 100%; margin-block-end: .7rem; } .auth-head .brand + p { margin-block-start: .4rem; }
+.auth form + .link { display: block; inline-size: fit-content; margin-block-start: .7rem; }
 
 /* administration page */
 .br-image input { position: absolute; inline-size: 1px; block-size: 1px; opacity: 0; padding: 0; border: 0; overflow: hidden; } .br-image .btn { position: relative; }

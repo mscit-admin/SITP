@@ -96,7 +96,7 @@ function SignInList({ url }) {
       <thead><tr><th>{t('when')}</th><th>{t('field_event')}</th><th>{t('field_success')}</th><th>{t('who')}</th><th>{t('field_address')}</th><th>{t('device')}</th><th>{t('details')}</th></tr></thead>
       <tbody>{pages.rows.map(r => (
         <tr key={r.seq}><td className="nowrap">{time(r.ts)}</td><td>{word('ev_', r.event)}</td><td><Tag kind={r.success ? 'good' : 'bad'}>{t(r.success ? 'succeeded' : 'failed')}</Tag></td>
-          <td>{r.username ? <bdi>{r.username}</bdi> : <span className="muted" title={r.event === 'login_unknown_user' ? t('unknown_account_hint') : undefined}>{t('unknown_account')}</span>}</td>
+          <td>{r.username ? <bdi>{r.username}</bdi> : <span className="muted" title={r.event.endsWith('unknown_user') ? t('unknown_account_hint') : undefined}>{t('unknown_account')}</span>}</td>
           <td className="nowrap"><bdi>{r.ip ?? '—'}</bdi></td><td><bdi title={r.user_agent ?? undefined}>{device(r.user_agent)}</bdi></td>
           <td className="small">{detail(r.detail).map(([k, v]) => <div key={k}><span className="muted">{field(k)}:</span> {v}</div>)}</td></tr>
       ))}</tbody>
