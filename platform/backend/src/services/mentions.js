@@ -2,9 +2,10 @@
 import { permissionsOf, ROLES } from './access.js';
 
 // Names in the text, lower case. "@sami." may be the user "sami." or "sami" at the end of a sentence: both are returned.
+// An Arabic letter may stand right before it, as in "و@sami"; a Latin one may not, as in an email address.
 export function mentionedNames(text) {
   const out = new Set();
-  for (const [, n] of text.matchAll(/(?<![\p{L}\p{N}_@./-])@([a-z0-9][a-z0-9._-]{1,49})/giu)) {
+  for (const [, n] of text.matchAll(/(?<![A-Za-z0-9_@./-])@([a-z0-9][a-z0-9._-]{1,49})/giu)) {
     for (let s = n.toLowerCase(); s.length > 1; s = s.slice(0, -1)) { out.add(s); if (!/[._-]$/.test(s)) break; }
   }
   return [...out].slice(0, 50);

@@ -8,7 +8,7 @@ import { Area } from './ui.jsx';
 // number of the project (code + number, "ERP-125") a link. Everything else stays plain text.
 export function MentionText({ text, people = [], code, projectId }) {
   const by = new Map(people.map(p => [p.username, p.full_name])), out = [];
-  const re = /(?<![\p{L}\p{N}_@./-])(?:@([a-z0-9][a-z0-9._-]{1,49})|([A-Z0-9][A-Z0-9_-]*)-(\d{1,9})(?![\p{L}\p{N}_-]))/giu;
+  const re = /(?<![A-Za-z0-9_@./-])(?:@([a-z0-9][a-z0-9._-]{1,49})|([A-Z0-9][A-Z0-9_-]*)-(\d{1,9})(?![\p{L}\p{N}_-]))/giu;
   let at = 0;
   for (const m of text.matchAll(re)) {
     let node = null, end = m.index + m[0].length;
@@ -29,7 +29,7 @@ const flat = s => s.normalize('NFKD').replace(/[\p{M}\u0640]/gu, '').toLowerCase
 
 // What is being typed after "@" up to the caret → { start, query }, or null. The query may hold a second word ("@محمد عل").
 function typing(before) {
-  const m = /(?<![\p{L}\p{N}_@./-])@([\p{L}\p{M}\p{N}._-]{0,50}(?: [\p{L}\p{M}]{1,30})?)$/u.exec(before);
+  const m = /(?<![A-Za-z0-9_@./-])@([\p{L}\p{M}\p{N}._-]{0,50}(?: [\p{L}\p{M}]{1,30})?)$/u.exec(before);
   return m && { start: m.index, query: m[1] };
 }
 // People whose username, or a word of whose name, begins with the query; then those whose username contains it.

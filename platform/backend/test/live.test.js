@@ -44,6 +44,7 @@ test('mentions: names in a text, and only people who may see it', async () => {
   const n = mentions.mentionedNames;
   assert.deepEqual(n('مرحبا @Ali، راجع @sami. ثم x@mail.ly و@@no و @a'), ['ali', 'sami.', 'sami']);
   assert.deepEqual(n('(@ali) @ali @b-c_d'), ['ali', 'b-c_d']);
+  assert.deepEqual(n('@ali و@sara ول@omar، a@no'), ['ali', 'sara', 'omar']);
   ali = await t.signIn('ali');
   const p = (await admin.post('/projects', { code: 'MM', name_ar: 'م', name_en: 'M' })).data.id, clientId = await t.addUser('client1'); await t.addUser('stranger');
   await admin.post(`/projects/${p}/members`, { user_id: aliId, role: 'member' }); await admin.post(`/projects/${p}/members`, { user_id: clientId, role: 'client' });
