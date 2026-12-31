@@ -1,0 +1,19 @@
+/* administration of conversations, and the dialog of a group (components/chat/GroupDialog.jsx) */
+.cadm-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+.cadm-rules .card { min-inline-size: 0; } .cadm-rules .field > .check { font-weight: 400; font-size: 1rem; justify-self: start; }
+.cadm-matrix.perms th, .cadm-matrix.perms td { padding-inline: .35rem; } .cadm-matrix.perms td, .cadm-matrix.perms thead th + th { inline-size: 5rem; white-space: normal; }
+.cadm-search { flex: 1 1 14rem; min-inline-size: 0; } .cadm-count { margin-block: .6rem; }
+.cadm select { max-inline-size: 15rem; } .cadm a.small { white-space: nowrap; } .cadm td { vertical-align: middle; } .cadm td .btn { white-space: nowrap; }
+.cadm-read { background: var(--warn-soft) !important; } .cadm-blocked { background: var(--bad-soft) !important; }
+.grp h3 { font-size: .95rem; margin: 1rem 0 .4rem; } .grp section { border-block-start: 1px solid var(--line); margin-block-start: 1rem; } .grp .dialog-actions { flex-wrap: wrap; }
+.grp-members { max-block-size: 16rem; overflow: auto; } .grp-members li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .3rem .8rem; padding-block: .4rem; } .grp-members li + li { border-block-start: 1px solid var(--line); } .grp-who { overflow-wrap: anywhere; min-inline-size: 0; }
+.grp > .form-error { position: sticky; inset-block-end: 0; margin-block-start: .8rem; }
+.grp-picked { margin: 0 0 .2rem; }
+.grp-join { margin-block-start: .8rem; } .grp-join p { margin-block-end: .3rem; }
+/* on a phone each row stands as a block, so that no control lies outside the screen */
+@media (max-width: 700px) {
+  .tabs.cadm-tabs { gap: 0 .7rem; flex-wrap: wrap; font-size: .85rem; }
+  .cadm thead { display: none; } .cadm, .cadm tbody, .cadm tr { display: block; } .cadm tr { padding: .6rem .8rem; } .cadm tr + tr { border-block-start: 1px solid var(--line); }
+  .cadm td, .cadm tbody tr + tr td { display: block; padding: .2rem 0; border: 0; } .cadm td[data-label] { display: flex; justify-content: space-between; align-items: center; gap: 1rem; text-align: end; } .cadm td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; text-align: start; flex: none; }
+  .cadm td.cadm-none { display: none; } .cadm select { min-inline-size: 0; }
+}
