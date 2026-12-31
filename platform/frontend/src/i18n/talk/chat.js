@@ -12,7 +12,7 @@ export const ar = {
   err_channel_not_found: 'القناة غير موجودة', err_thread_not_found: 'المحادثة غير موجودة', err_message_not_found: 'الرسالة غير موجودة', err_message_deleted: 'حُذفت هذه الرسالة', err_not_author: 'يمكنك تغيير رسائلك فقط',
   err_channel_archived: 'القناة مؤرشفة وللقراءة فقط', err_channel_general: 'القناة العامة لا يُغيَّر اسمها ولا تؤرشف', err_channel_name_taken: 'في المشروع قناة بهذا الاسم',
   err_direct_no_project: 'لا يجمعكما الآن مشروع غير مؤرشف لكل منكما فيه صلاحية المحادثات. يمكنك قراءة الرسائل السابقة فقط.', err_direct_inactive: 'حساب الطرف الآخر معطّل. يمكنك قراءة الرسائل السابقة فقط.',
-  chat_kind: 'نوع القناة', chat_kind_public: 'عامة', chat_kind_private: 'خاصة', chat_kind_public_d: 'يقرأها كل أعضاء المشروع الذين لديهم صلاحية المحادثات.', chat_kind_private_d: 'يقرأها من تختارهم فقط.', chat_kind_no: 'لا تملك صلاحية إنشاء هذا النوع.', chat_create: 'إنشاء القناة',
+  chat_type_name: 'اكتب أحرفًا من الاسم', chat_kind: 'نوع القناة', chat_kind_public: 'عامة', chat_kind_private: 'خاصة', chat_kind_public_d: 'يقرأها كل أعضاء المشروع الذين لديهم صلاحية المحادثات.', chat_kind_private_d: 'يقرأها من تختارهم فقط.', chat_kind_no: 'لا تملك صلاحية إنشاء هذا النوع.', chat_create: 'إنشاء القناة',
   chat_no_project: 'خارج المشاريع', chat_project_hint: 'في مشروع: أعضاؤها من المشروع، وتعمل فيها روابط مهامه. خارج المشاريع: من مشاريع مختلفة.',
 };
 export const en = {
@@ -29,6 +29,6 @@ export const en = {
   err_channel_not_found: 'Channel not found', err_thread_not_found: 'Conversation not found', err_message_not_found: 'Message not found', err_message_deleted: 'This message was deleted', err_not_author: 'You can change only your own messages',
   err_channel_archived: 'The channel is archived and read-only', err_channel_general: 'The general channel cannot be renamed or archived', err_channel_name_taken: 'The project already has a channel with this name',
   err_direct_no_project: 'You no longer share a project, not archived, in which you both have permission for conversations. You can only read the earlier messages.', err_direct_inactive: 'The other person’s account is disabled. You can only read the earlier messages.',
-  chat_kind: 'Kind of channel', chat_kind_public: 'Public', chat_kind_private: 'Private', chat_kind_public_d: 'Everyone in the project with permission for conversations reads it.', chat_kind_private_d: 'Only the people you choose read it.', chat_kind_no: 'You do not have permission to create this kind.', chat_create: 'Create channel',
+  chat_type_name: 'Type letters of the name', chat_kind: 'Kind of channel', chat_kind_public: 'Public', chat_kind_private: 'Private', chat_kind_public_d: 'Everyone in the project with permission for conversations reads it.', chat_kind_private_d: 'Only the people you choose read it.', chat_kind_no: 'You do not have permission to create this kind.', chat_create: 'Create channel',
   chat_no_project: 'Outside projects', chat_project_hint: 'In a project: its members come from the project, and links to its tasks work. Outside projects: people from different projects.',
 };

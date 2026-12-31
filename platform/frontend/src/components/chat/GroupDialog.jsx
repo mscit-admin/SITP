@@ -14,22 +14,22 @@ const usePost = () => { const { t } = useI18n(); return ['all', 'managers'].map(
 // first, so that a page may go elsewhere in onChanged.
 export default function GroupDialog(p) { return <Manage key={p.id} {...p} />; }
 
-// People the server allows, by name; project: only its people. picked: [{ id, full_name, username }]; single: choosing closes the search.
+// People the server allows. Names appear only for what is typed; project: only its people. picked: [{ id, full_name, username }]; single: choosing closes the search.
 export function People({ base, project, label, hint, picked, onChange, skip = [], single = false }) {
   const { t } = useI18n(), [typed, setTyped] = useState(''), [q, setQ] = useState(''), box = useRef(null);
   useEffect(() => { const id = setTimeout(() => setQ(typed.trim()), 250); return () => clearTimeout(id); }, [typed]);
-  const state = useLoad(() => api.get(base + '/people' + qs({ group: base === '/chat' && '1', project, q })), [base, project, q]);
+  const state = useLoad(() => (q ? api.get(base + '/people' + qs({ group: base === '/chat' && '1', project, q })) : Promise.resolve({ people: [], more: false })), [base, project, q]);
   const pick = p => { onChange([...picked, p]); setTyped(''); setQ(''); box.current?.focus(); };
   return (
     <>
       {picked.length > 0 && <><p className="muted small grp-picked">{t(single ? 'grp_owner' : 'grp_picked')}</p><ul className="chips">{picked.map(p => <li key={p.id}><bdi>{p.full_name}</bdi> <button type="button" className="link" aria-label={t('grp_unpick', { name: p.full_name })} onClick={() => onChange(picked.filter(x => x.id !== p.id))}>×</button></li>)}</ul></>}
       {!(single && picked.length) && <>
-        <Input ref={box} type="search" label={label} hint={hint} maxLength={60} value={typed} onChange={setTyped} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
-        <Loaded state={state}>{({ people, more }) => {
+        <Input ref={box} type="search" label={label} placeholder={t('chat_type_name')} autoComplete="off" hint={hint} maxLength={60} value={typed} onChange={setTyped} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
+        {typed.trim() && q && <Loaded state={state}>{({ people, more }) => {
           const list = people.filter(p => !skip.includes(p.id) && !picked.some(x => x.id === p.id));
           return <>{list.length ? <ul className="pick found">{list.map(p => <li key={p.id}><button type="button" className="link" onClick={() => pick(p)}><bdi>{p.full_name}</bdi> <bdi className="muted small">@{p.username}</bdi></button></li>)}</ul> : <p className="muted small">{t('grp_none_found')}</p>}
             {more && <p className="muted small">{t('grp_more')}</p>}</>;
-        }}</Loaded>
+        }}</Loaded>}
       </>}
     </>
   );
