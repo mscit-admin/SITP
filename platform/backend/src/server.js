@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { assertConfig, config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
+import { cleanUploads } from './services/attachments.js';
 import { logger } from './services/logs.js';
 import { runHourly } from './services/notifications.js';
 import { dummyHash } from './services/passwords.js';
@@ -18,6 +19,10 @@ setInterval(() => pool.query(`DELETE FROM sessions WHERE expires_at < now() - in
 const daily = () => runHourly().then(r => logger.debug(r, 'daily work'), e => logger.error({ err: e.message }, 'daily work failed'));
 daily();
 setInterval(daily, 3600_000).unref();
+
+const uploads = () => cleanUploads(pool).catch(e => logger.warn({ err: e.message }, 'cleanup of unfinished uploads failed'));
+uploads();
+setInterval(uploads, 3600_000).unref();
 
 let stopping = false;
 for (const sig of ['SIGTERM', 'SIGINT']) {
