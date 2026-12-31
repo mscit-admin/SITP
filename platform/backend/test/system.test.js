@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import os from 'node:os';
-import path from 'node:path';
 import { after, before, test } from 'node:test';
 import { start } from './helper.js';
 
@@ -162,21 +161,8 @@ test('system status: limits of disk, hourly job and backups', async () => {
   await notif.runHourly();
   s = (await admin.get('/system')).data;
   assert.deepEqual([s.items.hourly.state, s.items.hourly.snapshots, s.items.hourly.alerts], ['good', 0, 0]);
-  // backups
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'pmp-backup-'));
-  try {
-    const b = async (n = now) => { const x = await sys.backupState(dir, n); return [x.state, x.code]; };
-    assert.deepEqual(await b(), ['attention', 'backup_none']);
-    await fs.writeFile(path.join(dir, 'empty.dump'), '');
-    await fs.writeFile(path.join(dir, 'notes.txt'), 'x');
-    assert.deepEqual(await b(), ['attention', 'backup_none']);
-    await fs.writeFile(path.join(dir, 'pmp-1.dump'), 'x');
-    assert.deepEqual(await b(), ['good', undefined]);
-    assert.deepEqual(await b(now + 49 * 60 * min), ['attention', 'backup_old']);
-    assert.equal((await sys.backupState(path.join(dir, 'missing'))).code, 'backup_no_folder');
-    const closed = await sys.backupState(path.join(dir, 'notes.txt'));        // not readable as a folder
-    assert.deepEqual([closed.state, closed.code, closed.command], ['unknown', 'backup_unreadable', sys.BACKUP_COMMAND]);
-  } finally { await fs.rm(dir, { recursive: true }); }
+  // backups: without a folder from the service file; the rest is in backup.test.js
+  assert.deepEqual(await sys.backupState(), { state: 'attention', code: 'backup_not_ready' });
 });
 
 test('screen texts: both languages have the same keys, and every code sent has a text', async () => {
@@ -185,6 +171,6 @@ test('screen texts: both languages have the same keys, and every code sent has a
   const read = f => fs.readFile(new URL('../src/' + f, import.meta.url), 'utf8');
   const codes = [...(await read('services/system.js')).matchAll(/'((?:disk|memory|hourly|email|backup|restart|node|postgres|migrations|read)_[a-z_]+)'/g)].map(x => 'sys_c_' + x[1]);
   const errors = [...(await read('routes/announcements.js')).matchAll(/bad\('(announcement_\w+)'/g)].map(x => 'err_' + x[1]);
-  assert.ok(codes.length > 14 && errors.length === 2);
+  assert.ok(codes.length > 12 && errors.length === 2);
   assert.deepEqual([...codes, ...errors].filter(k => !m.ar[k]), []);
 });

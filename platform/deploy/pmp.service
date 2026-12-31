@@ -11,6 +11,9 @@ Environment=PMP_ENV_FILE=/etc/pmp/pmp.env
 ExecStart=/usr/bin/node src/server.js
 Restart=on-failure
 RestartSec=3
+# /var/lib/pmp: the encrypted backups, for this service only
+StateDirectory=pmp
+StateDirectoryMode=0700
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

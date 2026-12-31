@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, Dialog, Form, Input, Loaded, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
+import Proof from '../../components/Proof.jsx';
+import { Check, Form, Input, Loaded, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import { useSession } from '../../lib/session.jsx';
@@ -62,21 +63,8 @@ function Settings({ saved, without, onSaved }) {
         <Input label={t('field_base_url')} hint={t('em_url_d')} type="url" dir="ltr" required={f.enabled} value={f.base_url} onChange={on('base_url')} />
         <Select label={t('field_digest_hour')} value={f.digest_hour} onChange={on('digest_hour')} options={Array.from({ length: 24 }, (_, h) => [h, hourText(h)])} />
       </Form>
-      {ask && <Proof onClose={() => setAsk(null)} onSubmit={async proof => { await save(ask, proof); setAsk(null); }} />}
+      {ask && <Proof title={t('em_confirm')} note={t('em_confirm_d')} onClose={() => setAsk(null)} onSubmit={async proof => { await save(ask, proof); setAsk(null); }} />}
     </section>
-  );
-}
-
-function Proof({ onClose, onSubmit }) {
-  const { t } = useI18n(), { user } = useSession(), [password, setPassword] = useState(''), [code, setCode] = useState('');
-  return (
-    <Dialog title={t('em_confirm')} onClose={onClose}>
-      <p>{t('em_confirm_d')}</p>
-      <Form submit={t('confirm')} onCancel={onClose} onSubmit={() => onSubmit({ current_password: password, ...(user.totp_enabled ? (code.includes('-') ? { recovery_code: code } : { code }) : {}) })}>
-        <Input label={t('current_password')} type="password" autoComplete="current-password" dir="ltr" required value={password} onChange={setPassword} />
-        {user.totp_enabled && <Input label={`${t('code')} / ${t('recovery_code')}`} dir="ltr" autoComplete="one-time-code" required value={code} onChange={setCode} />}
-      </Form>
-    </Dialog>
   );
 }
 

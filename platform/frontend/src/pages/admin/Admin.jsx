@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/index.jsx';
 import '../../styles/admin.css';
 import Announcements from './Announcements.jsx';
 import Audit from './Audit.jsx';
+import Backups from './Backups.jsx';
 import Branding from './Branding.jsx';
 import Calendar from './Calendar.jsx';
 import Chat from './Chat.jsx';
@@ -18,7 +19,7 @@ import Users from './Users.jsx';
 const SECTIONS = [
   ['people', [['users', Users], ['permissions', Permissions]]],
   ['platform', [['branding', Branding], ['chat', Chat], ['email', Email], ['announcements', Announcements], ['calendar', Calendar]]],
-  ['control', [['audit', Audit], ['security', Security], ['sessions', Sessions], ['system', System]]],
+  ['control', [['audit', Audit], ['security', Security], ['sessions', Sessions], ['backups', Backups], ['system', System]]],
 ];
 
 function Home() {

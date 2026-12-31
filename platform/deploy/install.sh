@@ -11,6 +11,7 @@ ENV_FILE=/etc/pmp/pmp.env
 SAVED=/etc/pmp/install.conf             # the answers, without passwords: defaults for the next run
 LOG=/var/log/pmp-install.log
 SITE=/etc/nginx/sites-available/pmp
+STATE=/var/lib/pmp                      # StateDirectory of pmp.service: the encrypted backups
 
 # ---------------------------------------------------------------- talking
 LANG_UI='ar'
@@ -126,7 +127,7 @@ failed() {
   say 'بعد حل المشكلة شغّل المعالج مرة أخرى؛ ما أُنجز لا يضيع.' 'Solve the problem and run the installer again; nothing done so far is lost.' >&2
 }
 as_postgres() { (cd / && sudo -u postgres "$@"); }
-as_pmp() { (cd "$PLATFORM/backend" && sudo -u pmp PMP_ENV_FILE="$ENV_FILE" /usr/bin/node "$@"); }
+as_pmp() { (cd "$PLATFORM/backend" && sudo -u pmp PMP_ENV_FILE="$ENV_FILE" STATE_DIRECTORY="$STATE" /usr/bin/node "$@"); }
 env_get() { sed -n "s/^$1=//p" "$ENV_FILE" 2>/dev/null | tail -n 1 | sed "s/^'\(.*\)'$/\1/"; }
 env_set() {   # the value goes through the environment, so it is not visible in the process list
   V=$2 awk -v k="$1" 'BEGIN { v = ENVIRON["V"] } index($0, k "=") == 1 { print k "=" v; f = 1; next } { print } END { if (!f) print k "=" v }' "$ENV_FILE" >"$ENV_FILE.new"
@@ -148,6 +149,7 @@ healthy() {
   journalctl -u pmp -n 20 --no-pager >>"$LOG" 2>&1 || true
   return 1
 }
+install_unit() { sed "s|/opt/projects/SITP/platform|$PLATFORM|g" "$PLATFORM/deploy/pmp.service" >/etc/systemd/system/pmp.service; }
 start_service() {
   step 'تشغيل الخدمة' 'Starting the service'
   run systemctl daemon-reload; run systemctl enable pmp; run systemctl restart pmp
@@ -164,8 +166,33 @@ update() {
   step 'تنزيل الإصدار الجديد' 'Downloading the new version'
   run git -C "$PLATFORM" pull --ff-only
   build
+  install_unit
   start_service
   say $'\n✓ اكتمل التحديث.' $'\n✓ Updated.'
+}
+
+is_backup() { [ -f "$1" ] && [ "$(head -c 8 -- "$1")" = PMPBACK1 ] || no 'الملف غير موجود، أو ليس نسخة احتياطية مشفّرة من المنصة' 'No such file, or not an encrypted backup of the platform'; }
+is_recovery_key() { local k; k=$(tr -dc 'A-Za-z0-8' <<<"$1"); [ ${#k} = 32 ] || no 'المفتاح 32 حرفًا ورقمًا في 8 مجموعات' 'The key has 32 letters and digits, in 8 groups'; }
+# A backup made on this server or another one, with its recovery key. The present data is saved first.
+restore() {
+  local file key name copy code=0
+  ask file 'مسار ملف النسخة (.pmpbak) على هذا الخادم' 'Path of the backup file (.pmpbak) on this server' '' is_backup
+  ask key 'مفتاح الاستعادة' 'Recovery key' '' is_recovery_key
+  warn 'ستحل النسخة محل كل البيانات الحالية. ما أُدخل بعدها لن يبقى إلا في نسخة تؤخذ الآن تلقائيًا.' 'The backup replaces all present data. What was entered after it stays only in a backup that is taken now automatically.'
+  yes_no 'أكمل الاستعادة؟' 'Restore it?' n || { say 'أُلغيت. لم يتغير شيء.' 'Cancelled. Nothing was changed.'; return 0; }
+  step 'تجهيز ملف النسخة' 'Preparing the backup file'
+  install -d -m 700 -o pmp -g pmp "$STATE" "$STATE/backups"
+  name=$(basename -- "$file"); [[ $name =~ ^pmp-[0-9]{8}-[0-9]{6}-(auto|manual|before-restore)\.pmpbak$ ]] || name=pmp-$(date -u +%Y%m%d-%H%M%S)-manual.pmpbak
+  copy=$STATE/backups/$name
+  [ "$file" -ef "$copy" ] || install -m 600 -o pmp -g pmp -- "$file" "$copy"
+  install_unit; run systemctl daemon-reload
+  step 'الاستعادة' 'Restoring'
+  run systemctl stop pmp
+  printf '%s\n' "$key" | as_pmp scripts/restore-backup.js "$copy" >>"$LOG" 2>&1 || code=$?
+  [ $code = 0 ] || tail -n 3 "$LOG" >&2
+  start_service
+  [ $code = 0 ] || die 'لم تتم الاستعادة، وبقيت البيانات الحالية كما هي.' 'Not restored. The present data is unchanged.'
+  say $'\n✓ تمت الاستعادة. ادخل بحسابات النسخة وكلمات مرورها.' $'\n✓ Restored. Sign in with the accounts and passwords of the backup.'
 }
 
 # ---------------------------------------------------------------- start
@@ -192,10 +219,11 @@ FINISHED=$EXISTING                      # an installation that stopped half way 
 if [ $EXISTING = 1 ] && [ "$DONE" = 0 ]; then
   FINISHED=0; say $'\nلم يكتمل التنصيب السابق. نكمله الآن.' $'\nThe previous installation did not finish. Continuing it.'
 elif [ $EXISTING = 1 ]; then
-  say $'\nالمنصة منصّبة على هذا الخادم. ماذا تريد؟\n  1) تحديثها إلى آخر إصدار (مع نسخة احتياطية)\n  2) تغيير الإعدادات: العنوان والمنافذ والشهادة وغيرها (تبقى البيانات)\n  3) خروج' \
-      $'\nThe platform is already installed here. What do you want to do?\n  1) Update it to the latest version (with a backup first)\n  2) Change the settings: address, ports, certificate and so on (data stays)\n  3) Leave'
-  choose W 1 3
-  [ "$W" = 3 ] && exit 0
+  say $'\nالمنصة منصّبة على هذا الخادم. ماذا تريد؟\n  1) تحديثها إلى آخر إصدار (مع نسخة احتياطية)\n  2) تغيير الإعدادات: العنوان والمنافذ والشهادة وغيرها (تبقى البيانات)\n  3) استعادة نسخة احتياطية مشفّرة\n  4) خروج' \
+      $'\nThe platform is already installed here. What do you want to do?\n  1) Update it to the latest version (with a backup first)\n  2) Change the settings: address, ports, certificate and so on (data stays)\n  3) Restore an encrypted backup\n  4) Leave'
+  choose W 1 4
+  [ "$W" = 4 ] && exit 0
+  [ "$W" = 3 ] && { restore; exit 0; }
   [ "$W" = 1 ] && { update; exit 0; }
 fi
 
@@ -334,7 +362,7 @@ if [ "$TLS" = 1 ]; then
 fi
 
 step 'الخدمة وnginx' 'Service and nginx'
-sed "s|/opt/projects/SITP/platform|$PLATFORM|g" "$PLATFORM/deploy/pmp.service" >/etc/systemd/system/pmp.service
+install_unit
 EDIT=(-e "s|/opt/projects/SITP/platform|$PLATFORM|g" -e "s|pmp\.example\.ly|$ADDRESS|g" -e "s|/etc/pmp/tls/fullchain\.pem|$CERT|" -e "s|/etc/pmp/tls/privkey\.pem|$KEY|"
   -e "s|127\.0\.0\.1:3100|127.0.0.1:$API_PORT|" -e "s|listen 443 |listen $HTTPS_PORT |" -e "s|listen \[::\]:443 |listen [::]:$HTTPS_PORT |")
 if [ "$HTTP_PORT" = 0 ]; then EDIT+=(-e '/^#http-start/,/^#http-end/d'); else EDIT+=(-e "s|listen 80;|listen $HTTP_PORT;|" -e "s|listen \[::\]:80;|listen [::]:$HTTP_PORT;|"); fi
@@ -381,5 +409,5 @@ if [ $SET_ADMIN = 1 ]; then
   fi
 fi
 [ "$MODE" = 1 ] || say '  يجب أن يشير النطاق إلى هذا الخادم في DNS.' '  The domain has to point to this server in DNS.'
-[ $FINISHED = 1 ] || say "  احفظ نسخة من $ENV_FILE في مكان آمن خارج الخادم: بدونها لا يعمل التحقق بخطوتين بعد استعادة نسخة احتياطية." \
-    "  Keep a copy of $ENV_FILE somewhere safe, off this server: without it, two-step verification does not work after restoring a backup."
+[ $FINISHED = 1 ] || say "  فعّل النسخ الاحتياطي من إدارة المنصة ← النسخ الاحتياطي، واحفظ مفتاح الاستعادة خارج هذا الخادم." \
+    "  Turn on backups in Administration > Backups, and keep the recovery key somewhere off this server."

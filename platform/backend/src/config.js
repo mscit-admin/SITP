@@ -29,6 +29,8 @@ export const config = {
   timeZone: env.TIME_ZONE || 'Africa/Tripoli',
   logLevel: env.LOG_LEVEL || 'info',
   staticDir: env.STATIC_DIR || '',
+  // STATE_DIRECTORY comes from systemd (StateDirectory in deploy/pmp.service)
+  backupDir: env.BACKUP_DIR || (env.STATE_DIRECTORY ? env.STATE_DIRECTORY.split(':')[0] + '/backups' : ''),
 };
 
 // Refuses to start with a configuration that would be insecure.

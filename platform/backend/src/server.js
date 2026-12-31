@@ -3,6 +3,7 @@ import { assertConfig, config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
 import { cleanUploads } from './services/attachments.js';
+import { dailyBackup, restorePending } from './services/backup.js';
 import { closeStreams } from './services/live.js';
 import { logger } from './services/logs.js';
 import { cleanMailLog, sendNews } from './services/mail.js';
@@ -10,6 +11,7 @@ import { runHourly } from './services/notifications.js';
 import { dummyHash } from './services/passwords.js';
 
 assertConfig();
+await restorePending();                                 // before anyone is answered
 await migrate({ log: m => logger.info(m) });
 await dummyHash();                                      // so the first unknown username is not slower than the rest
 
@@ -30,14 +32,18 @@ setInterval(uploads, 3600_000).unref();
 setInterval(() => sendNews().catch(e => logger.error({ err: e.message }, 'sending email failed')), 60_000).unref();
 setInterval(cleanMailLog, 3600_000).unref();
 
+setInterval(() => dailyBackup().catch(e => logger.error({ err: e.message }, 'daily backup failed')), 60_000).unref();
+
 let stopping = false;
-for (const sig of ['SIGTERM', 'SIGINT']) {
+// pmp:restart ends with a code that makes systemd start the service again (Restart=on-failure)
+for (const [sig, code] of [['SIGTERM', 0], ['SIGINT', 0], ['pmp:restart', 75]]) {
   process.on(sig, () => {
     if (stopping) return;
     stopping = true;
     logger.info(`${sig}: stopping`);
     closeStreams();                                     // open pages connect again by themselves
-    server.close(() => pool.end().then(() => process.exit(0)));
-    setTimeout(() => process.exit(0), 10_000).unref();
+    server.close(() => pool.end().then(() => process.exit(code)));
+    setTimeout(() => server.closeAllConnections(), 2000).unref();   // connections kept open by browsers
+    setTimeout(() => process.exit(code), 10_000).unref();
   });
 }

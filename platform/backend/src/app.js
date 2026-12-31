@@ -9,6 +9,7 @@ import { accessLog, apiLimiter, csrfGuard, errorHandler, jsonBody } from './midd
 import announcements from './routes/announcements.js';
 import auditRoutes from './routes/audit.js';
 import auth from './routes/auth.js';
+import backups from './routes/backups.js';
 import branding from './routes/branding.js';
 import calendar from './routes/calendar.js';
 import chat from './routes/chat.js';
@@ -53,6 +54,7 @@ export function createApp() {
   api.use('/permissions', permissions);
   api.use('/security', security);
   api.use('/email', email);
+  api.use('/backups', backups);
   api.use('/system', system);
   api.use('/announcements', announcements);
   api.use(() => { throw notFound(); });

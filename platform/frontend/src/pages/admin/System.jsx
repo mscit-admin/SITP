@@ -1,4 +1,5 @@
-import { Copyable, Loaded, Tag, useLoad } from '../../components/ui.jsx';
+import { Link } from 'react-router-dom';
+import { Loaded, Tag, useLoad } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import '../../styles/admin-system.css';
@@ -36,7 +37,7 @@ function Item({ name, item, limits }) {
 }
 
 const Facts = ({ rows }) => <dl className="sys-facts">{rows.filter(Boolean).map(([k, v], i) => <div key={i}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>;
-const Bytes = ({ n }) => {
+export const Bytes = ({ n }) => {
   const i = Math.min(4, Math.floor(Math.log2(Math.max(n, 1)) / 10)), v = n / 1024 ** i;
   return <bdi className="num" dir="ltr">{v >= 100 || i === 0 ? Math.round(v) : v.toFixed(1)} {['B', 'KB', 'MB', 'GB', 'TB'][i]}</bdi>;
 };
@@ -73,8 +74,8 @@ const BODY = {
     const { t, time } = useI18n();
     return <Facts rows={[[t('em_last_ok'), last_ok_at ? time(last_ok_at) : t('sys_none_yet')], last_error_at && [t('em_last_error'), <>{time(last_error_at)}<div className="muted small">{t('err_' + last_error)}</div></>]]} />;
   },
-  backups: function Backups({ last_at, size_bytes, command }) {
+  backups: function Backups({ last_at, size_bytes, downloaded_at }) {
     const { t, time } = useI18n();
-    return <>{last_at && <Facts rows={[[t('sys_last_backup'), time(last_at)], [t('sys_size'), <Bytes n={size_bytes} />]]} />}<p className="small">{t('sys_backup_command')}</p><Copyable text={command} /></>;
+    return <>{last_at && <Facts rows={[[t('sys_last_backup'), time(last_at)], [t('sys_size'), <Bytes n={size_bytes} />], [t('sys_downloaded'), downloaded_at ? time(downloaded_at) : t('sys_none_yet')]]} />}<p><Link to="/admin/backups">{t('adm_backups')}</Link></p></>;
   },
 };

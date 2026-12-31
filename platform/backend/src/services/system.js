@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { query } from '../db/pool.js';
+import { LIMITS as BACKUP, backupSettings, folder, listBackups, readState } from './backup.js';
 import { logger } from './logs.js';
 import { mailSettings, mailState } from './mailer.js';
 import { hourly } from './notifications.js';
@@ -17,11 +18,7 @@ const diskVersion = async () => JSON.parse(await fs.readFile(path.join(root, 'pa
 const runningVersion = await diskVersion();              // of the code in memory; the file changes with an update
 const startedAt = new Date(Date.now() - process.uptime() * 1000);
 
-export const LIMITS = { free_disk_pct: 10, free_memory_pct: 10, hourly_minutes: 120, backup_hours: 48, node: '22.12 / 24', postgres: 16 };
-// As documented in platform/docs/install-ar.md: the folder belongs to postgres and is closed to the service.
-export const BACKUP_DIR = '/var/backups/pmp';
-export const BACKUP_COMMAND = `sudo install -d -m 700 -o postgres ${BACKUP_DIR} && sudo -u postgres pg_dump -Fc -f ${BACKUP_DIR}/pmp-$(date +%F).dump pmp`;
-
+export const LIMITS = { free_disk_pct: 10, free_memory_pct: 10, hourly_minutes: 120, backup_hours: BACKUP.old_hours, node: '22.12 / 24', postgres: 16 };
 const HOUR = 3600_000;
 const flag = (ok, code) => (ok ? { state: 'good' } : { state: 'attention', code });
 const pct = (part, whole) => Math.round((part / whole) * 1000) / 10;
@@ -38,16 +35,13 @@ export function hourlyState(h = hourly, now = Date.now(), started = startedAt) {
   return h.last_ok_at ? { state: 'good', ...seen } : { state: 'unknown', code: h.outcome ? 'hourly_skipped' : 'hourly_not_yet', ...seen };
 }
 
-export async function backupState(dir = BACKUP_DIR, now = Date.now()) {
-  const more = { command: BACKUP_COMMAND };
-  let names;
-  try { names = await fs.readdir(dir); } catch (e) {
-    return e.code === 'ENOENT' ? { state: 'attention', code: 'backup_no_folder', ...more } : { state: 'unknown', code: 'backup_unreadable', ...more };
-  }
-  const files = (await Promise.all(names.filter(n => n.endsWith('.dump')).map(n => fs.stat(path.join(dir, n))))).filter(s => s.isFile() && s.size > 0);
-  if (!files.length) return { state: 'attention', code: 'backup_none', ...more };
-  const last = files.reduce((a, b) => (b.mtimeMs > a.mtimeMs ? b : a));
-  return { ...flag(now - last.mtimeMs <= LIMITS.backup_hours * HOUR, 'backup_old'), last_at: last.mtime, size_bytes: last.size, ...more };
+export async function backupState(now = Date.now()) {
+  if (!await folder()) return { state: 'attention', code: 'backup_not_ready' };
+  const s = await backupSettings(), { error_at: failed, downloaded_at } = await readState(), last = (await listBackups())[0], seen = { last_at: last?.at ?? null, size_bytes: last?.size ?? null, downloaded_at: downloaded_at ?? null };
+  if (!s.keys.length) return { state: 'attention', code: 'backup_no_key', ...seen };
+  if (failed) return { state: 'attention', code: 'backup_failed', ...seen };
+  if (!last) return { state: 'attention', code: 'backup_none', ...seen };
+  return { ...flag(now - new Date(last.at) <= LIMITS.backup_hours * HOUR, 'backup_old'), ...seen };
 }
 
 const PARTS = {
