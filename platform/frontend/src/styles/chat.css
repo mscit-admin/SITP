@@ -1,0 +1,40 @@
+/* Conversations. Logical properties only. --top: where the frame begins (pages/Chat.jsx), so that it ends with the window. */
+.chat { display: grid; grid-template-columns: 19rem minmax(0, 1fr); gap: 1rem; block-size: max(24rem, calc(100dvh - var(--top, 9rem) - 1.25rem)); margin-block-end: -2.75rem; }
+.card.chat-side, .card.chat-main { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; padding: 0; overflow: hidden; }
+.chat-side > h1 { font-size: 1.2rem; padding: .8rem .9rem 0; }
+.chat-tools { display: grid; gap: .5rem; padding: .8rem .9rem; border-block-end: 1px solid var(--line); } .chat-tools input { inline-size: 100%; }
+.chat-rows { flex: 1; overflow-y: auto; padding: .5rem .5rem 1rem; } .chat-rows > p, .chat-rows section > p, .chat-rows > .check { padding-inline: .5rem; } .chat-rows section { margin-block-end: .9rem; }
+.chat-group { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .2rem .5rem; } .chat-group h2 { font-size: .85rem; color: var(--muted); margin: 0; overflow-wrap: anywhere; min-inline-size: 0; } .chat-group .btn { min-inline-size: 2rem; }
+.chat-row { display: flex; align-items: center; gap: .5rem; padding: .35rem .5rem; border-radius: 6px; color: inherit; text-decoration: none; } .chat-row:hover { background: var(--bg); } .chat-row.active { background: var(--accent-soft); color: var(--accent-ink); }
+.chat-row:focus-visible, .chat-log:focus-visible { outline-offset: -2px; }
+.chat-name { flex: 1; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .chat-row.unread .chat-name { font-weight: 700; }
+.chat-n { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 .45rem; font-size: .8rem; font-weight: 700; line-height: 1.5; } .muted-row .chat-n { background: #e8edef; color: #43545a; }
+
+.chat-head { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem; padding: .6rem .9rem; border-block-end: 1px solid var(--line); } .chat-title { flex: 1; min-inline-size: 9rem; } .chat-title h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; } .chat-back { display: none; }
+.chat-note { margin: .6rem .9rem; } .chat-error { margin: auto; }
+.chat-scroll { position: relative; flex: 1; min-block-size: 0; display: flex; }
+/* the place is kept by Conversation.jsx, the same way in every browser */
+.chat-log { position: relative; flex: 1; min-inline-size: 0; overflow-y: auto; overflow-anchor: none; padding: .6rem .9rem 1rem; }
+.chat-more { text-align: center; margin: .3rem 0; }
+.chat-day, .chat-line { display: flex; align-items: center; gap: .7rem; margin: 1rem 0 .4rem; font-size: .8rem; color: var(--muted); } .chat-day::before, .chat-day::after, .chat-line::before, .chat-line::after { content: ''; flex: 1; border-block-start: 1px solid var(--line); }
+.chat-line { color: var(--bad); font-weight: 700; } .chat-line::before, .chat-line::after { border-color: var(--bad); }
+.chat-who { margin: .7rem 0 .15rem; font-weight: 700; font-size: .9rem; } .chat-who.own { text-align: end; color: var(--accent-ink); }
+.msg { inline-size: fit-content; max-inline-size: min(40rem, 88%); margin-block-end: .3rem; padding: .35rem .7rem; border-radius: var(--radius); background: var(--bg); } .msg.own { margin-inline-start: auto; background: var(--accent-soft); }
+.msg.marked { box-shadow: 0 0 0 2px var(--warn); background: var(--warn-soft); }
+.msg-text, .msg-gone { margin: 0; } .msg-gone { color: var(--muted); } .msg .mention { background: #fff; }
+.msg-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 0 .7rem; font-size: .78rem; color: var(--muted); } .msg-acts { display: inline-flex; gap: .8rem; } .msg-acts .link { padding: 0; }
+@media (hover: hover) { .msg-acts { opacity: 0; } .msg:hover .msg-acts, .msg:focus-within .msg-acts { opacity: 1; } }
+@media (hover: none) { .msg-acts { gap: 1.1rem; } .msg-acts .link { padding-block: .3rem; } }
+.msg-quote { display: grid; inline-size: 100%; text-align: start; background: #ffffffa6; border: 0; border-inline-start: 3px solid var(--accent); border-radius: 4px; padding: .2rem .6rem; margin-block-end: .3rem; font-size: .85rem; cursor: pointer; } .msg-quote > span, .chat-replying span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-edit { inline-size: min(30rem, 70vw); } .msg-edit .field { margin-block-end: .4rem; }
+.chat-jump { position: absolute; inset-block-end: .7rem; inset-inline: 0; inline-size: fit-content; margin-inline: auto; box-shadow: 0 3px 12px #0003; }
+
+.chat-write { border-block-start: 1px solid var(--line); padding: .6rem .9rem .5rem; } .chat-write .form-error { margin-block-end: .5rem; }
+.chat-box { display: flex; gap: .6rem; align-items: end; } .chat-box > :first-child { flex: 1; min-inline-size: 0; margin: 0; } .chat-box textarea { resize: none; field-sizing: content; min-block-size: 3.6rem; max-block-size: 30dvh; }
+.chat-box label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.chat-replying { display: flex; align-items: center; justify-content: space-between; gap: .6rem; background: var(--bg); border-inline-start: 3px solid var(--accent); border-radius: 4px; padding: .3rem .6rem; margin-block-end: .5rem; font-size: .85rem; } .chat-replying > div { min-inline-size: 0; } .chat-replying .btn { flex: none; }
+.chat-people { max-block-size: 18rem; overflow: auto; } .chat-people .link { inline-size: 100%; text-align: start; padding: .4rem 0; border-block-start: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .chat { grid-template-columns: minmax(0, 1fr); } .chat.open .chat-side, .chat:not(.open) .chat-main { display: none; }
+  .chat-back { display: inline; flex-basis: 100%; } .chat-keys { display: none; } .msg { max-inline-size: 94%; } .chat-row { padding-block: .55rem; }
+}
