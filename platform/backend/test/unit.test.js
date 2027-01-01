@@ -67,7 +67,7 @@ test('both languages have the same keys, and every error code of the server has 
 });
 
 test('every query on project data names project_id', () => {
-  for (const f of ['services/structure.js', 'services/plan.js', 'services/columns.js', 'services/checklist.js', 'services/labels.js', 'services/requests.js', 'routes/members.js', 'routes/projects.js']) {
+  for (const f of ['services/structure.js', 'services/plan.js', 'services/columns.js', 'services/checklist.js', 'services/labels.js', 'services/copy.js', 'services/requests.js', 'routes/members.js', 'routes/projects.js']) {
     // ${...} parts are flattened first (they may hold templates of their own); a table chosen at run time counts as `tasks`
     const src = fs.readFileSync(new URL('../src/' + f, import.meta.url), 'utf8')
       .replace(/\$\{(?:[^{}`]|`[^`]*`|\{[^}]*\})*\}/g, m => (/^\$\{(table\}|LEVELS)/.test(m) ? 'tasks' : '?'));

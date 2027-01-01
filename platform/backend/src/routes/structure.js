@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { query } from '../db/pool.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { STAGES } from '../services/board.js';
+import { firstItems } from '../services/checklist.js';
 import { saveColumns } from '../services/columns.js';
 import { checkDates, structural } from '../services/edits.js';
 import { lockLabels, MAX as MAX_LABELS, setLabels } from '../services/labels.js';
@@ -27,6 +28,7 @@ const idList = min => (v, f) => {
 const KIND = { priority: oneOf(PRIORITIES), type: oneOf(TYPES) };
 const labelList = (v, f) => { const ids = idList(0)(v, f); if (ids.length > MAX_LABELS) throw bad('too_many_labels', { max: MAX_LABELS }); return ids; };
 const ACTUAL = { actual_start: date, actual_done: date };
+const itemTexts = (v, f) => { if (!Array.isArray(v)) throw bad('invalid_field', { field: f }); return v.map(x => text(300, { required: true })(x, f)); };
 const SPEC = {
   group: { ...names, ...common },
   component: { ...names, ...common, group_id: id },
@@ -45,16 +47,17 @@ const record = (db, req, level, action, row, change = {}) =>
 for (const [level, base, perm] of [['group', '/groups', 'structure.edit'], ['component', '/components', 'structure.edit'], ['task', '/tasks', 'structure.edit'],
   ['milestone', '/milestones', 'time.set']]) {
   r.post(base, need(perm), async (req, res) => {
-    const { depends_on, labels, ...fields } = parse(req.body, SPEC[level], { required: REQUIRED[level] });
+    const { depends_on, labels, checklist, ...fields } = parse(req.body, level === 'task' ? { ...SPEC.task, checklist: itemTexts } : SPEC[level], { required: REQUIRED[level] });
     checkDates(fields);
     res.status(201).json(await newsTx(req, async (db, news) => {
       if (labels) await lockLabels(db, req.scope.projectId, labels);
       const row = await create(db, req.scope.projectId, level, fields);
       const deps = depends_on?.length ? await setDependencies(db, req.scope.projectId, row.id, depends_on) : null;
       const tags = labels?.length ? await setLabels(db, req.scope.projectId, row.id, labels) : null;
+      if (checklist?.length) await firstItems(db, req.scope.projectId, row.id, checklist);
       if (level === 'task') await news.follows(row.id);
       if (row.assignee_id) await news.assigned([{ task: row.id, person: row.assignee_id }]);
-      await record(db, req, level, 'create', row, { after: { ...fields, ...deps?.after, ...tags?.after } });
+      await record(db, req, level, 'create', row, { after: { ...fields, ...deps?.after, ...tags?.after, ...(checklist?.length ? { checklist } : {}) } });
       return row;
     }));
   });

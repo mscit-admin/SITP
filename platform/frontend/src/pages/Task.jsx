@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import Attachments from '../components/Attachments.jsx';
 import Checklist from '../components/Checklist.jsx';
+import CopyTask from '../components/CopyTask.jsx';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import Notes from '../components/Notes.jsx';
 import { PendingCard, savedText, WaitNote } from '../components/Requests.jsx';
@@ -28,7 +29,7 @@ function Page({ p, number }) {
   const { t, nm, errText } = useI18n(), { show, attempt } = useToast(), { ready } = useBranding();
   const state = useLoad(() => api.get(`${p.url}/tasks/number/${encodeURIComponent(number)}`), []);
   const task = state.data?.task, name = nm(task, 'title'), app = t('app');
-  const [form, setForm] = useState(null), [ask, setAsk] = useState(false), [noted, setNoted] = useState(0);
+  const [form, setForm] = useState(null), [ask, setAsk] = useState(false), [noted, setNoted] = useState(0), [copying, setCopying] = useState(false), navigate = useNavigate();
   // the provider of the language sets the title too, and its effect runs after this one
   useEffect(() => {
     const id = setTimeout(() => { if (name) document.title = `${p.project.code}-${number} ${name} · ${app}`; });
@@ -59,13 +60,14 @@ function Page({ p, number }) {
             <div className="row"><TaskKey code={p.project.code} number={task.number} projectId={p.id} /><TypeTag value={task.type} /><Priority value={task.priority} /><Labels items={task.labels ?? []} />{task.archived_at && <Tag>{t('archived')}</Tag>}</div>
             <h2 dir="auto">{name}</h2>
             {edit && <div className="row">{task.archived_at ? <button className="btn" onClick={() => act('restore')}>{t('restore')}</button>
-              : <><button className="btn primary" onClick={() => setForm(task)}>{t('edit')}</button><button className="btn" onClick={() => setAsk(true)}>{t('archive')}</button></>}</div>}
+              : <><button className="btn primary" onClick={() => setForm(task)}>{t('edit')}</button><button className="btn" onClick={() => setCopying(true)}>{t('copy')}</button><button className="btn" onClick={() => setAsk(true)}>{t('archive')}</button></>}</div>}
             <WatchButton p={p} task={task} stamp={noted} />
           </div>
           {!task.archived_at && <WaitNote p={p} />}
           <PendingCard p={p} task={task} onDone={reload} />
           <Body p={p} task={task} patch={patch} onNote={() => setNoted(n => n + 1)} />
           {form && <EditForm p={p} task={form} onClose={() => { setForm(null); reload(); }} />}
+          {copying && <CopyTask p={p} task={task} onClose={() => setCopying(false)} onSaved={x => { p.reload(); navigate(`/projects/${p.id}/task/${x.number}`); }} />}
           {ask && <Confirm title={t('archive_ask', { name })} note={t('archive_note')} action={t('archive')} onClose={() => setAsk(false)} onConfirm={() => act('archive')} />}
         </div>
       );

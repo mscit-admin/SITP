@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { CopiedNotice } from '../components/CopyProject.jsx';
 import { useOpenRequests } from '../components/Requests.jsx';
 import { Area, Bar, Check, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -42,6 +43,7 @@ function Open({ id, d, reload }) {
     <>
       <div className="project-head"><h1>{nm(p)}</h1><bdi className="code">{p.code}</bdi><ProjectStatus status={p.status} /><Tag>{t('role_' + d.role)}</Tag></div>
       {!ctx.editable && <p className="notice">{t('project_readonly')}</p>}
+      <CopiedNotice p={ctx} />
       <Routes>
         <Route index element={<Overview p={ctx} />} />
         {can('task.view') && <Route path="structure" element={<Structure p={ctx} />} />}

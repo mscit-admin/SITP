@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import CopyTask from '../components/CopyTask.jsx';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import LabelsForm from '../components/LabelsForm.jsx';
 import Notes from '../components/Notes.jsx';
@@ -27,7 +28,7 @@ export default function Tasks({ p }) {
   useEffect(() => { if (search === get('q')) return; const id = setTimeout(() => setFilter('q', search), 300); return () => clearTimeout(id); }, [search]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useLoad(() => api.get(p.url + '/tasks' + qs({ component_id: get('component'), test_status: get('test'), review_status: get('review'), assignee: get('assignee'), schedule: get('schedule'), priority: get('priority'), type: get('type'), label: get('label'), sort: get('sort'), q: get('q'), archived: get('archived'), limit: PAGE, offset })), [p.url, params.toString()]);
-  const [form, setForm] = useState(null), [notes, setNotes] = useState(null), [ask, setAsk] = useState(null);
+  const [form, setForm] = useState(null), [notes, setNotes] = useState(null), [ask, setAsk] = useState(null), [copying, setCopying] = useState(null);
   const labels = useLoad(() => api.get(p.url + '/labels'), [p.url]), labelOptions = (labels.data?.labels ?? []).map(l => [l.id, l.name]);
   const [labelling, setLabelling] = useState(false);
   const members = useLoad(() => api.get(p.url + '/members'), [p.url]);
@@ -92,7 +93,7 @@ export default function Tasks({ p }) {
                   <td><span className="row">
                     <button className="btn small" onClick={() => setNotes(x)}>{t('notes')} <bdi className="num">{x.notes}</bdi></button>
                     {edit && (x.archived_at ? <button className="btn small" onClick={() => act(x, 'restore')}>{t('restore')}</button>
-                      : <><button className="btn small" onClick={() => setForm(x)}>{t('edit')}</button><button className="btn small" onClick={() => setAsk(x)}>{t('archive')}</button></>)}
+                      : <><button className="btn small" onClick={() => setForm(x)}>{t('edit')}</button><button className="btn small" onClick={() => setCopying(x)}>{t('copy')}</button><button className="btn small" onClick={() => setAsk(x)}>{t('archive')}</button></>)}
                   </span></td>
                 </tr>
               );
@@ -104,6 +105,7 @@ export default function Tasks({ p }) {
         </>
       ) : <p className="empty muted">{t('no_tasks')}</p>)}</Loaded>
       {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => { setForm(null); labels.reload(); }} onSaved={changed} />}
+      {copying && <CopyTask p={p} task={copying} onClose={() => { setCopying(null); labels.reload(); }} onSaved={() => { setCopying(null); changed(); }} />}
       {labelling && <LabelsForm p={p} onClose={() => { setLabelling(false); changed(); }} />}
       {planning && <PlanForm p={p} labels={labelOptions} ids={picked} people={people} onClose={() => setPlanning(false)} onSaved={async r => { setPlanning(false); show(r.pending ? t('ap_plan_sent', { n: r.pending }) : t('plan_done', { n: r.changed })); await changed(); }} />}
       {notes && <Dialog title={`${t('notes')}: ${nm(notes, 'title')}`} onClose={() => { setNotes(null); list.reload(); }}>{notes.description && <p className="pre muted">{notes.description}</p>}<Notes p={p} task={notes} canAdd={progress && !notes.archived_at} />

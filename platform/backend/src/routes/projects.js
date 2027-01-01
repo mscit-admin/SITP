@@ -3,6 +3,7 @@ import { query, tx } from '../db/pool.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { need, projectScope } from '../middleware/scope.js';
 import { auditPage } from '../services/auditlog.js';
+import { copyProject } from '../services/copy.js';
 import { audit, diff } from '../services/logs.js';
 import { overdueCounts, statusCounts, trees } from '../services/structure.js';
 import { bad, bool, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
@@ -96,6 +97,16 @@ scoped.patch('/', need('project.manage'), async (req, res) => {
     await audit(db, req, { projectId: old.id, action: 'update', entity: 'project', entityId: old.id, label: row.name_ar, ...change });
     return row;
   }));
+});
+
+// A new project from this one, which may be an archived one. What is not said is taken along or not as on the form.
+const TAKE = { dates: true, members: false, assignees: false, labels: true, columns: true, checklists: true, milestones: true };
+const { code: newCode, name_ar, name_en, start_date } = SPEC;
+scoped.post('/copy', requireAdmin, async (req, res) => {
+  const { dates, members: people, assignees, labels: tags, columns, checklists, milestones, ...fields } = { ...TAKE, ...parse(req.body,
+    { code: newCode, name_ar, name_en, start_date, ...Object.fromEntries(Object.keys(TAKE).map(k => [k, bool])) }, { required: ['code', 'name_ar', 'name_en'] }) };
+  if (assignees && !people) throw bad('invalid_field', { field: 'assignees' });              // only members can have tasks
+  res.status(201).json(await tx(db => copyProject(db, req, req.scope.projectId, fields, { dates, members: people, assignees, labels: tags, columns, checklists, milestones })));
 });
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
