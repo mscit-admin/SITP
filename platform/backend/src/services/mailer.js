@@ -9,7 +9,7 @@ import { logger } from './logs.js';
 import { getSettings } from './settings.js';
 
 export const KEY = 'email';
-export const DEFAULTS = { enabled: false, host: '', port: 587, security: 'starttls', username: '', password: '', from_address: '', base_url: '', digest_hour: 8 };
+export const DEFAULTS = { enabled: false, host: '', port: 587, security: 'starttls', username: '', password: '', from_address: '', reply_to: '', base_url: '', digest_hour: 8 };
 export const SECURITY = ['starttls', 'tls', 'none'];
 // Where mail goes, as whom, and where its links lead: a change needs the administrator's password.
 export const CONNECTION = ['host', 'port', 'security', 'username', 'password', 'from_address', 'base_url'];
@@ -44,12 +44,13 @@ const transport = s => nodemailer.createTransport({
 });
 
 // What went wrong, in one word. scope: 'message' (this address or text only) or 'server' (nothing can be sent now);
-// final: trying again would not help. The words of the mail server stay in the log.
+// final: trying again would not help. said: the answer of the mail server, for administrators only.
 export function explain(e) {
   const recipient = e.code === 'EENVELOPE' && ['RCPT TO', 'API'].includes(e.command);
   const code = recipient ? 'mail_recipient' : /certificate|self[- ]signed|altname/i.test(e.message) ? 'mail_certificate' : { EAUTH: 'mail_login', ENOAUTH: 'mail_login', ETLS: 'mail_tls', EDNS: 'mail_host', ETIMEDOUT: 'mail_timeout',
     ESOCKET: 'mail_connect', ECONNECTION: 'mail_connect', ECONNREFUSED: 'mail_connect', EPROTOCOL: 'mail_connect', EENVELOPE: 'mail_refused', EMESSAGE: 'mail_refused' }[e.code] ?? 'mail_failed';
-  return { code, scope: recipient || e.code === 'EMESSAGE' || e.command === 'DATA' ? 'message' : 'server', final: recipient && !(e.responseCode < 500), reply: e.responseCode || null };
+  return { code, scope: recipient || e.code === 'EMESSAGE' || e.command === 'DATA' ? 'message' : 'server', final: recipient && !(e.responseCode < 500), reply: e.responseCode || null,
+    said: typeof e.response === 'string' ? e.response.replace(/[\p{C}\s]+/gu, ' ').trim().slice(0, 300) || null : null };
 }
 
 // → null when the mail server accepted it, otherwise explain(). mail: { subject, text, html, name }
@@ -58,14 +59,14 @@ export async function send(kind, to, mail, s) {
   try {
     const { subject, text, html, name } = mail, t = transport(s);
     try {
-      await t.sendMail({ from: { name, address: s.from_address }, to: { name: '', address: to.email }, subject, text, html,
+      await t.sendMail({ from: { name, address: s.from_address }, to: { name: '', address: to.email }, ...(s.reply_to ? { replyTo: s.reply_to } : {}), subject, text, html,
         headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'All' } });      // no out-of-office answers
     } finally { t.close(); }
   } catch (e) {
     error = explain(e);
     logger.warn({ err: e.message, code: e.code, kind }, 'email not sent');
   }
-  await query('INSERT INTO email_log(user_id, address, kind, error) VALUES ($1,$2,$3,$4)', [to.id ?? null, to.email, kind, error?.code ?? null]);
+  await query('INSERT INTO email_log(user_id, address, kind, error, reply) VALUES ($1,$2,$3,$4,$5)', [to.id ?? null, to.email, kind, error?.code ?? null, error?.said ?? null]);
   return error;
 }
 

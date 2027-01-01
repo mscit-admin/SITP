@@ -94,8 +94,15 @@ test('test email, and what goes wrong in words of our own', async () => {
   assert.deepEqual(await send(), { ok: true });
   assert.deepEqual(box[0].to, ['x@org.ly']);
   assert.match(box[0].raw, /Auto-Submitted: auto-generated/i);
+  assert.ok(!/^Reply-To/im.test(box[0].raw));
+  assert.equal((await save({ reply_to: 'nope' }, false)).data.error, 'invalid_email');
+  assert.equal((await save({ reply_to: 'help@org.ly' }, false)).status, 200);
+  await send();
+  assert.match(box.pop().raw, /^Reply-To: help@org\.ly/im);
   answer.RCPT = '550 no such user secret-banner';
-  assert.deepEqual(await send(), { error: 'mail_recipient', reply: 550 });
+  assert.deepEqual(await send(), { error: 'mail_recipient', reply: 550, said: '550 no such user secret-banner' });
+  assert.equal((await admin.get('/email')).data.log[0].reply, '550 no such user secret-banner');
+  assert.ok(!JSON.stringify((await admin.get('/system')).data).includes('secret-banner'));
   assert.equal((await mailer.mailState()).failing, false);
   delete answer.RCPT; answer.MAIL = '550 not you';
   assert.equal((await send()).error, 'mail_refused');

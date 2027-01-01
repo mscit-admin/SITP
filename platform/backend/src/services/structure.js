@@ -188,9 +188,9 @@ export async function overdueCounts(db, projectIds) {
     GROUP BY t.project_id`, [projectIds, last])).rows.map(r => [r.project_id, r.n]));
 }
 
-// Before a person leaves the project or stops working in it. → number of tasks taken from them
+// Before a person leaves the project or stops working in it. → the tasks taken from them: [{ id, open }]
 export const unassign = async (db, projectId, userId) => (await db.query(`UPDATE tasks SET assignee_id = NULL, version = version + 1
-  WHERE project_id = $1 AND assignee_id = $2`, [projectId, userId])).rowCount;
+  WHERE project_id = $1 AND assignee_id = $2 RETURNING id, percent < 100 AND archived_at IS NULL AS open`, [projectId, userId])).rows;
 
 export async function listNotes(db, projectId, taskId) {
   if (!(await one(db, 'SELECT 1 FROM tasks WHERE project_id = $1 AND id = $2', [projectId, taskId]))) throw notFound('task_not_found');

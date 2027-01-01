@@ -60,6 +60,7 @@ function Settings({ saved, without, onSaved }) {
         </div>}
         <h2>{t('em_messages')}</h2>
         <Input label={t('field_from_address')} hint={t('em_from_d')} type="email" dir="ltr" required={f.enabled} value={f.from_address} onChange={on('from_address')} />
+        <Input label={`${t('field_reply_to')} (${t('optional')})`} hint={t('em_reply_d')} type="email" dir="ltr" value={f.reply_to} onChange={on('reply_to')} />
         <Input label={t('field_base_url')} hint={t('em_url_d')} type="url" dir="ltr" required={f.enabled} value={f.base_url} onChange={on('base_url')} />
         <Select label={t('field_digest_hour')} value={f.digest_hour} onChange={on('digest_hour')} options={Array.from({ length: 24 }, (_, h) => [h, hourText(h)])} />
       </Form>
@@ -69,11 +70,12 @@ function Settings({ saved, without, onSaved }) {
 }
 
 function Try({ onDone }) {
-  const { t } = useI18n(), { user } = useSession(), { show } = useToast(), [to, setTo] = useState(user.email ?? '');
+  const { t } = useI18n(), { user } = useSession(), { show } = useToast(), [to, setTo] = useState(user.email ?? ''), [said, setSaid] = useState(null);
   return (
     <section className="card narrow em-form"><h2>{t('em_test')}</h2><p className="muted">{t('em_test_d')}</p>
-      <Form submit={t('em_test_send')} onSubmit={async () => { try { await api.post('/email/test', { to }); show(t('em_test_ok', { address: to })); } finally { onDone(); } }}>
+      <Form submit={t('em_test_send')} onSubmit={async () => { setSaid(null); try { await api.post('/email/test', { to }); show(t('em_test_ok', { address: to })); } catch (e) { setSaid(e.data?.said ?? null); throw e; } finally { onDone(); } }}>
         <Input label={t('em_to')} type="email" dir="ltr" required value={to} onChange={setTo} />
+        {said && <p className="muted small">{t('em_said')} <bdi dir="ltr">{said}</bdi></p>}
       </Form></section>
   );
 }
@@ -85,7 +87,7 @@ function Log({ rows }) {
       {rows.length ? <div className="table-wrap"><table>
         <thead><tr><th>{t('em_when')}</th><th>{t('em_to')}</th><th>{t('em_kind')}</th><th>{t('em_result')}</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id}><td className="nowrap">{time(r.at)}</td><td>{r.name && <div>{r.name}</div>}<bdi className="muted small">{r.address}</bdi></td><td>{t('em_k_' + r.kind)}</td>
-          <td><Tag kind={r.error ? 'bad' : 'good'}>{t(r.error ? 'em_not_sent' : 'em_sent')}</Tag>{r.error && <div className="muted small">{t('err_' + r.error)}</div>}</td></tr>)}</tbody>
+          <td><Tag kind={r.error ? 'bad' : 'good'}>{t(r.error ? 'em_not_sent' : 'em_sent')}</Tag>{r.error && <div className="muted small">{t('err_' + r.error)}{r.reply && <> {t('em_said')} <bdi dir="ltr">{r.reply}</bdi></>}</div>}</td></tr>)}</tbody>
       </table></div> : <p className="muted">{t('em_log_empty')}</p>}
       <p className="muted small">{t('em_log_d')}</p></section>
   );

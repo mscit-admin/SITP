@@ -9,6 +9,7 @@ import { audit } from '../services/logs.js';
 import { FOUND, search, SHOWN } from '../services/people.js';
 import { leaveProject } from '../services/groups.js';
 import { unassign } from '../services/structure.js';
+import { newsTx } from '../services/watch.js';
 import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
 
 const r = Router();
@@ -57,18 +58,24 @@ export async function enrol(db, req, userId, role) {
   await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, role]);
   await record(db, req, 'create', u.id, u.username, { after: { role } });
 }
-export const setRole = (req, userId, role) => projectTx(req, async db => {
+// Tasks without an assignee now: the followers of the open ones hear of it, the person who leaves does not.
+async function takeTasks(db, news, projectId, userId, by) {
+  const taken = await unassign(db, projectId, userId);
+  await news.changed(taken.filter(t => t.open).map(t => ({ task: t.id, change: { after: { assignee_id: null } } })), { id: by, skip: [userId] });
+  return taken.length;
+}
+export const setRole = (req, userId, role) => newsTx(req, async (db, news) => {
   const m = await lockMember(db, req, userId);
   await mayHandle(req, userId, m.role, role);
   if (m.role === role) return;
-  const n = ['manager', 'member'].includes(role) ? 0 : await unassign(db, req.scope.projectId, userId);
+  const n = ['manager', 'member'].includes(role) ? 0 : await takeTasks(db, news, req.scope.projectId, userId, req.user.id);
   await db.query('UPDATE project_members SET role = $3 WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId, role]);
   await record(db, req, 'update', userId, m.username, { before: { role: m.role }, after: { role, ...(n ? { unassigned_tasks: n } : {}) } });
 });
-export const removeMember = (req, userId) => projectTx(req, async db => {
+export const removeMember = (req, userId) => newsTx(req, async (db, news) => {
   const m = await lockMember(db, req, userId);
   await mayHandle(req, userId, m.role);
-  const n = await unassign(db, req.scope.projectId, userId);
+  const n = await takeTasks(db, news, req.scope.projectId, userId, req.user.id);
   await leaveProject(db, req.scope.projectId, userId);
   await db.query('DELETE FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId]);
   await record(db, req, 'remove', userId, m.username, { before: { role: m.role, ...(n ? { unassigned_tasks: n } : {}) } });

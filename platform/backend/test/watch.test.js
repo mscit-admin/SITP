@@ -287,3 +287,17 @@ test('200 tasks at once: one row per follower and task, in one statement', async
   console.log(`# 200 tasks, 31 followers each: ${times.join(' ms, then ')} ms; without followers ${alone} ms`);
   assert.ok(Math.max(...times) < 5000);
 });
+
+test('a member who leaves or may no longer be assigned: followers of their open tasks hear of it, they themselves do not', async () => {
+  for (const [who, go] of [['leaver1', i => c.mgr.del(`${url}/members/${i}`)], ['leaver2', i => c.mgr.patch(`${url}/members/${i}`, { role: 'observer' })]]) {
+    id[who] = await t.addUser(who); c[who] = await t.signIn(who);
+    ok(await admin.post(url + '/members', { user_id: id[who], role: 'member' }));
+    const open = await mk({ assignee_id: id[who] }), done = await mk({ assignee_id: id[who] }), gone = await mk({ assignee_id: id[who] });
+    await set('mgr', done, { percent: 100 }); ok(await c.mgr.post(at(gone) + '/archive'));
+    for (const x of [open, done]) ok(await c.sami.put(at(x) + '/watch', {}));
+    await clear('sami', who);
+    ok(await go(id[who]));
+    assert.deepEqual(await about('sami', open), [['change', 1, ['assignee_id']]], who);
+    assert.deepEqual([(await about('sami', done, '?unread=1')).length, await count(who), (await now(open)).assignee_id], [0, 0, null]);
+  }
+});

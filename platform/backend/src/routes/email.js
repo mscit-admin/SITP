@@ -22,11 +22,11 @@ const address = empty => (v, field) => {
 };
 const secret = (v, field) => { if (typeof v !== 'string' || v.length > 500) throw bad('invalid_field', { field }); return v; };
 // smtp_password, because `password` in a request is the one of an account
-const SPEC = { enabled: bool, host: hostName, port: integer(1, 65535), security: oneOf(SECURITY), username: text(200), smtp_password: secret, from_address: address(true), base_url: origin, digest_hour: integer(0, 23) };
+const SPEC = { enabled: bool, host: hostName, port: integer(1, 65535), security: oneOf(SECURITY), username: text(200), smtp_password: secret, from_address: address(true), reply_to: address(true), base_url: origin, digest_hour: integer(0, 23) };
 
 r.get('/', async (req, res) => {
   const { password, ...settings } = await mailSettings();
-  const log = (await query(`SELECT l.id, l.at, l.address, l.kind, l.error, u.full_name AS name FROM email_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 50`)).rows;
+  const log = (await query(`SELECT l.id, l.at, l.address, l.kind, l.error, l.reply, u.full_name AS name FROM email_log l LEFT JOIN users u ON u.id = l.user_id ORDER BY l.id DESC LIMIT 50`)).rows;
   const counts = (await query(`SELECT count(*)::int AS active, count(*) FILTER (WHERE email IS NULL)::int AS without FROM users WHERE is_active`)).rows[0];
   res.json({ settings: { ...settings, has_password: !!password }, state: await mailState(), log, users: counts });
 });
@@ -61,7 +61,7 @@ r.post('/test', authLimiter, async (req, res) => {
   const { to } = parse(req.body, { to: address(false) }, { required: ['to'] }), s = await mailSettings();
   assertUsable(s);
   const error = await send('test', { id: null, email: to }, testMail({ lang: req.user.language, brand: await publicBranding(), base: s.base_url }), s);
-  if (error) throw new HttpError(422, error.code, { reply: error.reply });
+  if (error) throw new HttpError(422, error.code, { reply: error.reply, said: error.said });
   tryNow();
   res.json({ ok: true });
 });
