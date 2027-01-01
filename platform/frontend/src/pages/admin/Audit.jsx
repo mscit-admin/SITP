@@ -45,6 +45,9 @@ export function AuditList({ url, showProject = false, empty }) {
     if (k === 'status') return t('status_' + v);
     if (k === 'role') return t('role_' + v);
     if (k === 'test_status') return t('test_' + v);
+    if (k === 'schedule') return word('s_', v);           // the fields of a saved filter
+    if (k === 'assignee' && ['me', 'none'].includes(v)) return t(v === 'me' ? 'mine' : 'unassigned');
+    if (k === 'sort' && v === 'priority') return t('priority');
     if (k === 'review_status') return t('review_' + v);
     if (k === 'mfa_mode') return word('sec_mfa_', v);
     if (k === 'kind') return word('ann_', v);

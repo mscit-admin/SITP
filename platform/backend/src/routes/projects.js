@@ -10,6 +10,7 @@ import approvals from './approvals.js';
 import attachments from './attachments.js';
 import channels from './channels.js';
 import checklist from './checklist.js';
+import filters from './filters.js';
 import labelRoutes from './labels.js';
 import members from './members.js';
 import report from './report.js';
@@ -100,7 +101,7 @@ scoped.patch('/', need('project.manage'), async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
-scoped.use(labelRoutes, checklist, attachments, channels, watch, report, approvals);
+scoped.use(labelRoutes, filters, checklist, attachments, channels, watch, report, approvals);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

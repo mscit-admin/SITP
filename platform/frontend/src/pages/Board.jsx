@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ColumnsForm from '../components/ColumnsForm.jsx';
 import { PendingMark, savedText, WaitNote } from '../components/Requests.jsx';
-import { Labels, MoreFilters, numberIn, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
+import SavedFilters, { useSavedFilters } from '../components/SavedFilters.jsx';
+import { Labels, MoreFilters, numberIn, Priority, priorityOptions, REVIEW, STATES, TaskKey, taskUrl, TEST, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Bar, Confirm, Dialog, Filter, Form, Input, Loaded, Pct, Schedule, Waiting, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -12,9 +13,14 @@ const STEP = 30;                                         // cards shown per colu
 
 // Drag a card with the mouse, or use its "move to" list (touch and keyboard).
 export default function Board({ p }) {
+  const { t } = useI18n(), saved = useSavedFilters(p, 'board');
+  return saved.waiting ? <p className="empty muted">{t('loading')}</p> : <Cards p={p} saved={saved} />;
+}
+
+function Cards({ p, saved }) {
   const { t, nm, day, errText } = useI18n(), { show } = useToast(), { user } = useSession();
-  const [params, setParams] = useSearchParams();
-  const get = k => params.get(k) ?? '', set = k => v => setParams(q => { const n = new URLSearchParams(q); v ? n.set(k, v) : n.delete(k); return n; }, { replace: true });
+  const [params] = useSearchParams();
+  const get = k => params.get(k) ?? '', set = k => v => saved.write(n => (v ? n.set(k, v) : n.delete(k)), { replace: true });
   const state = useLoad(() => api.get(p.url + '/plan'), [p.url]);
   const [drag, setDrag] = useState(null), [over, setOver] = useState(null), [shown, setShown] = useState({}), [ask, setAsk] = useState(null), [busy, setBusy] = useState(false), [columns, setColumns] = useState(false);
 
@@ -42,6 +48,8 @@ export default function Board({ p }) {
   const q = get('q').trim().toLowerCase(), who = get('assignee'), number = numberIn(q, p.project.code);
   const match = x => (!get('component') || x.component_id === Number(get('component'))) && (!q || (x.title_ar + ' ' + x.title_en).toLowerCase().includes(q) || x.number === number) &&
     (!get('priority') || x.priority === get('priority')) && (!get('type') || x.type === get('type')) && (!get('label') || x.labels.some(l => l.id === Number(get('label')))) &&
+    (!get('test') || x.test_status === get('test')) && (!get('review') || x.review_status === get('review')) &&
+    (!get('schedule') || (get('schedule') === 'open' ? x.schedule.state !== 'done' : x.schedule.state === get('schedule'))) &&
     (!who || (who === 'none' ? !x.assignee_id : x.assignee_id === (who === 'me' ? user.id : Number(who))));
   return (
     <Loaded state={state}>{d => {
@@ -49,13 +57,17 @@ export default function Board({ p }) {
       return (
         <>
           <div className="toolbar fields">
+            <SavedFilters of={saved} />
             <input type="search" aria-label={t('search')} placeholder={t('search')} value={get('q')} onChange={e => set('q')(e.target.value)} />
             <Filter label={p.level('component')} value={get('component')} onChange={set('component')} options={components} />
-            <Filter label={t('assignee')} value={who} onChange={set('assignee')} options={[['me', t('mine')], ['none', t('unassigned')], ...people(d)]} />
-            <MoreFilters active={['priority', 'type', 'label'].filter(get).length} end={p.editable && p.can('project.manage') && <button className="btn push" onClick={() => setColumns(true)}>{t('edit_columns')}</button>}>
+            <Filter label={t('assignee')} value={who} onChange={set('assignee')} options={[['me', t('mine')], ['none', t('unassigned')], ...saved.choices('assignee', people(d))]} />
+            <MoreFilters active={['priority', 'type', 'label', 'test', 'review', 'schedule'].filter(get).length} end={p.editable && p.can('project.manage') && <button className="btn push" onClick={() => setColumns(true)}>{t('edit_columns')}</button>}>
               <Filter label={t('priority')} value={get('priority')} onChange={set('priority')} options={priorityOptions(t)} />
               <Filter label={t('type')} value={get('type')} onChange={set('type')} options={typeOptions(t)} />
-              <Filter label={t('label')} value={get('label')} onChange={set('label')} options={labels(d)} />
+              <Filter label={t('label')} value={get('label')} onChange={set('label')} options={saved.choices('label', labels(d))} />
+              <Filter label={t('test_status')} value={get('test')} onChange={set('test')} options={TEST.map(s => [s, t('test_' + s)])} />
+              <Filter label={t('review_status')} value={get('review')} onChange={set('review')} options={REVIEW.map(s => [s, t('review_' + s)])} />
+              <Filter label={t('schedule_state')} value={get('schedule')} onChange={set('schedule')} options={STATES.map(s => [s, t('s_' + s)])} />
             </MoreFilters>
           </div>
           <WaitNote p={p} />
