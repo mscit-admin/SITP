@@ -1,7 +1,7 @@
 // Dependencies of ONE project, and the data behind its board and Gantt chart.
 import { conflict, notFound } from '../utils/http.js';
 import { stageOf } from './board.js';
-import { loadCalendar, today } from './calendar.js';
+import { loadCalendars, today } from './calendar.js';
 import { columnOf, columnsOf, revisionOf } from './columns.js';
 import { criticalPath } from './critical.js';
 import { labelsByTask } from './labels.js';
@@ -33,13 +33,14 @@ export async function setDependencies(db, projectId, taskId, ids) {
 
 // The live tasks with their dates and the dependencies, as services/shift.js takes them
 export const datesOf = async (db, projectId) => ({
-  tasks: (await db.query(`SELECT t.id, t.version, t.percent, t.planned_start, t.planned_due ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows,
+  tasks: (await db.query(`SELECT t.id, t.version, t.percent, t.assignee_id, t.planned_start, t.planned_due ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows,
   dependencies: (await db.query('SELECT task_id, depends_on_id FROM task_dependencies WHERE project_id = $1', [projectId])).rows,
 });
 
-// Live tasks with their column, schedule state and dependencies; milestones; days off.
+// Live tasks with their column, schedule state and dependencies; milestones; the days off of the project, and the weekly ones
+// of the people whose days differ from them.
 export async function planOf(db, projectId) {
-  const cal = await loadCalendar(db), day = today(), columns = await columnsOf(db, projectId);
+  const cals = await loadCalendars(db, [projectId]), cal = cals.of(projectId), day = today(), columns = await columnsOf(db, projectId);
   const tasks = (await db.query(`SELECT t.*, u.full_name AS assignee_name ${LIVE_TASKS.replace('WHERE', 'LEFT JOIN users u ON u.id = t.assignee_id WHERE')}
     AND t.project_id = $1 ORDER BY g.sort, g.id, c.sort, c.id, t.sort, t.id`, [projectId])).rows;
   const by = new Map(tasks.map(t => [t.id, t])), labels = await labelsByTask(db, projectId);
@@ -55,11 +56,10 @@ export async function planOf(db, projectId) {
     tasks: tasks.map(({ project_id, archived_at, updated_at, board_column_id, ...t }) => {
       const before = (mine.get(t.id) ?? []).map(d => by.get(d.depends_on_id));
       const stage = stageOf(t);
-      return { ...t, path: slack.get(t.id) ?? null, labels: labels.get(t.id) ?? [], stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cal, day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
+      return { ...t, path: slack.get(t.id) ?? null, labels: labels.get(t.id) ?? [], stage, column: columnOf(columns, { board_column_id }, stage).key, schedule: taskSchedule(t, cals.of(projectId, t.assignee_id), day), waiting: t.percent === 100 ? 0 : before.filter(b => b.percent < 100).length,
         depends_on: before.map(b => ({ id: b.id, title_ar: b.title_ar, title_en: b.title_en })) };
     }),
     milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })),
-    weekend: (await db.query('SELECT weekend FROM calendar')).rows[0].weekend,
-    holidays: (await db.query('SELECT day FROM holidays')).rows.map(h => h.day),
+    ...cals.days(projectId), people_off: Object.fromEntries([...cals.people(projectId)].map(([id, d]) => [id, d.weekend])),
   };
 }

@@ -17,6 +17,7 @@ import members from './members.js';
 import report from './report.js';
 import structure from './structure.js';
 import watch from './watch.js';
+import workingDays from './workingdays.js';
 
 const r = Router();
 const STATUS = ['planning', 'active', 'on_hold', 'done', 'archived'];
@@ -112,7 +113,7 @@ scoped.post('/copy', requireAdmin, async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
-scoped.use(labelRoutes, filters, checklist, attachments, channels, watch, report, approvals);
+scoped.use(labelRoutes, filters, checklist, attachments, channels, watch, report, approvals, workingDays);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

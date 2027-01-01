@@ -1,7 +1,7 @@
 // Dates changed on the Gantt chart. What follows from them is computed in services/shift.js, as the page did before asking;
 // the change itself is an edit of tasks like any other (services/requests.js).
 import { bad, conflict, HttpError } from '../utils/http.js';
-import { loadCalendar } from './calendar.js';
+import { loadCalendars } from './calendar.js';
 import { datesOf } from './plan.js';
 import { changeTasks } from './requests.js';
 import { shiftTasks, stampOf } from './shift.js';
@@ -15,14 +15,14 @@ const change = (db, req, news, list, refusal) => changeTasks(db, req, news, list
   .catch(e => { throw e instanceof HttpError && e.code === 'changed_meanwhile' ? conflict(refusal) : e; });
 
 export async function moveDates(db, req, news, { task_id, version, followers, stamp, ...to }) {
-  const { projectId } = req.scope, cal = await loadCalendar(db), plan = await datesOf(db, projectId);
+  const { projectId } = req.scope, cals = await loadCalendars(db, [projectId]), plan = await datesOf(db, projectId);
   const task = plan.tasks.find(t => t.id === task_id);
   if (!task) { await lockTask(db, projectId, task_id); throw conflict('item_archived'); }         // or it does not exist here
   if (task.version !== version) throw conflict('changed_meanwhile');
   if (task.percent === 100) throw conflict('shift_finished');
   const { planned_start, planned_due } = { ...task, ...to };
   if (planned_start && planned_due && planned_due < planned_start) throw bad('due_before_start');
-  const list = shiftTasks(plan, cal, task_id, to, followers);
+  const list = shiftTasks(plan, t => cals.of(projectId, t.assignee_id), task_id, to, followers);
   if (stampOf(list) !== stamp) throw conflict('plan_changed');
   if (!list.length) throw bad('nothing_to_change');
   if (list.length > MAX) throw bad('shift_too_many', { max: MAX });

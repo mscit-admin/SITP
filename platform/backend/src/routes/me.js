@@ -1,7 +1,7 @@
 // The signed-in person's own work and notifications, across their projects.
 import { Router } from 'express';
 import { query } from '../db/pool.js';
-import { loadCalendar, today } from '../services/calendar.js';
+import { loadCalendars, today } from '../services/calendar.js';
 import { TASK_LABELS } from '../services/labels.js';
 import { openStream } from '../services/live.js';
 import { CHOICES, GROUPS, prefsOf } from '../services/mail.js';
@@ -14,13 +14,13 @@ import { oneOf, parse } from '../utils/http.js';
 const r = Router();
 
 r.get('/tasks', async (req, res) => {
-  const cal = await loadCalendar({ query }), day = today();
   // assignee_id references project_members, so an assigned task is always in a project of the person
   const rows = (await query(`SELECT t.id, t.number, t.priority, t.type, ${TASK_LABELS}, t.project_id, t.component_id, t.title_ar, t.title_en, t.percent, t.test_status, t.planned_start, t.planned_due, t.actual_done,
       c.name_ar AS component_ar, c.name_en AS component_en, p.name_ar AS project_ar, p.name_en AS project_en, p.code AS project_code
     ${LIVE_TASKS} AND t.assignee_id = $1 AND t.percent < 100 AND p.status IN ('planning', 'active')
     ORDER BY t.planned_due NULLS LAST, t.id LIMIT 500`, [req.user.id])).rows;
-  res.json({ tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) });
+  const cals = await loadCalendars({ query }, [...new Set(rows.map(t => t.project_id))]), day = today();
+  res.json({ tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cals.of(t.project_id, req.user.id), day) })) });
 });
 
 r.get('/live', openStream);

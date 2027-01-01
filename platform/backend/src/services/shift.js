@@ -17,11 +17,13 @@ const from = (t, start, cal) => {
 // The whole task n days later (or earlier); on a day off it goes on to the next working day.
 export const moveBy = (t, n, cal) => (n ? from(t, working(addDays(t.planned_start ?? t.planned_due, n), cal), cal) : { planned_start: t.planned_start, planned_due: t.planned_due });
 
+// cal: the calendar of every task, or a function from a task to its calendar: each keeps the number of its own working days.
 // tasks: live tasks; dependencies: [{ task_id, depends_on_id }]; to: { planned_start?, planned_due? } of the task `id`.
 // → [{ id, version, planned_start, planned_due }]: first the task itself, then those it pushes, in the order of the
 // dependencies; empty when its dates stay. Followers are pushed when it ends later than it did, only as far as they
 // contradict it, and never pulled earlier. Finished ones stay, and hold nobody up.
 export function shiftTasks({ tasks, dependencies }, cal, id, to, followers) {
+  const calOf = typeof cal === 'function' ? cal : () => cal;
   const by = new Map(tasks.map(t => [t.id, t])), root = by.get(id), next = { planned_start: root.planned_start, planned_due: root.planned_due, ...to };
   if (next.planned_start === root.planned_start && next.planned_due === root.planned_due) return [];
   const out = new Map([[id, { id, version: root.version, ...next }]]);
@@ -33,8 +35,8 @@ export function shiftTasks({ tasks, dependencies }, cal, id, to, followers) {
   for (const i of reached) for (const x of open(i)) { waits.set(x, (waits.get(x) ?? 0) + 1); if (!seen.has(x)) { seen.add(x); reached.push(x); } }
   const order = [id], end = new Map();                     // end: the latest new end before a task
   for (const i of order) {                                 // grows while it is read; a circle (the database has none) stays out
-    const t = by.get(i), due = end.get(i);
-    if (due && datesConflict(t, { percent: 0, planned_due: due })) out.set(i, { id: i, version: t.version, ...from(t, t.planned_start ? cal.after(due, 1) : working(due, cal), cal) });
+    const t = by.get(i), due = end.get(i), c = calOf(t);
+    if (due && datesConflict(t, { percent: 0, planned_due: due })) out.set(i, { id: i, version: t.version, ...from(t, t.planned_start ? c.after(due, 1) : working(due, c), c) });
     const now = out.get(i)?.planned_due;
     for (const x of open(i)) {
       if (now && !(end.get(x) > now)) end.set(x, now);

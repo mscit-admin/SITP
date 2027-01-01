@@ -7,6 +7,7 @@ import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import Notes from '../components/Notes.jsx';
 import { PendingCard, savedText, WaitNote } from '../components/Requests.jsx';
 import { Labels, Priority, TaskKey, TypeTag } from '../components/TaskBits.jsx';
+import { useWeek } from '../components/WorkingDays.jsx';
 import WatchButton from '../components/WatchButton.jsx';
 import { Confirm, Field, Loaded, Pct, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -76,7 +77,7 @@ function Page({ p, number }) {
 }
 
 function Body({ p, task, patch, onNote }) {
-  const { t, nm, day, time } = useI18n(), { user } = useSession();
+  const { t, nm, day, time } = useI18n(), { user } = useSession(), week = useWeek(), off = task.schedule.remaining !== null && task.days_off;
   const open = p.editable && !task.archived_at, mine = p.can('task.progress.any') || task.assignee_id === user.id, approve = p.can('task.approve');
   const on = open && p.can('task.progress') && mine;
   // the share of the checklist is offered only where the server would take it
@@ -99,7 +100,7 @@ function Body({ p, task, patch, onNote }) {
         </div>
         <dl className="card">
           <dt>{t('assignee')}</dt><dd>{task.assignee_name ? <bdi>{task.assignee_name}</bdi> : <span className="muted">{t('unassigned')}</span>}</dd>
-          <dt>{t('schedule_state')}</dt><dd><Schedule s={task.schedule} /></dd>
+          <dt>{t('schedule_state')}</dt><dd><Schedule s={task.schedule} />{off && <div className="muted small">{off.by === 'person' ? t('wd_by_person', { name: task.assignee_name, days: week(off.weekend) }) : t('wd_by_project')}</div>}</dd>
           {['planned_start', 'planned_due', 'actual_start', 'actual_done'].map(k => [<dt key={k}>{t(k)}</dt>, <dd key={k + 'v'}>{day(task[k])}</dd>])}
           <dt>{t('effort_hours')}</dt><dd className="num">{task.effort_hours ?? '—'}</dd>
           <dt>{p.level('component')}</dt><dd>{group && <>{nm(group)} › </>}<Link to={`/projects/${p.id}/tasks?component=${task.component_id}`}>{nm(task, 'component')}</Link></dd>

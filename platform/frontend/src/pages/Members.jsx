@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Invite, { RoleCan } from '../components/Invite.jsx';
+import { AgreedDays, sameWeek, useWeek } from '../components/WorkingDays.jsx';
 import { Confirm, Dialog, Form, Input, Loaded, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
@@ -10,7 +11,8 @@ const ROLES = ['manager', 'member', 'observer', 'client'];
 export default function Members({ p }) {
   const { t } = useI18n(), { attempt, show } = useToast(), { user } = useSession();
   const state = useLoad(() => api.get(p.url + '/members'), [p.url]);
-  const [adding, setAdding] = useState(null), [ask, setAsk] = useState(null);
+  const [adding, setAdding] = useState(null), [ask, setAsk] = useState(null), [days, setDays] = useState(null), names = useWeek();
+  const plan = p.can('project.manage') && p.editable, works = m => ['manager', 'member'].includes(m.role);
   const manage = p.can('members.manage') && p.editable, appoint = p.can('managers.appoint'), invite = manage && p.can('members.invite'), may = state.data?.roles;
   const roles = ROLES.filter(r => r !== 'manager' || appoint);
   const run = async fn => { await attempt(fn); setAsk(null); await state.reload(); };
@@ -19,19 +21,20 @@ export default function Members({ p }) {
     <>
       <div className="toolbar">{manage && <button className="btn primary" onClick={() => setAdding('find')}>{t('add_member')}</button>}{invite && <button className="btn" onClick={() => setAdding('invite')}>{t('iv_open')}</button>}
         {manage && !appoint && <span className="muted small">{t('managers_by_admin')}</span>}</div>
-      <Loaded state={state}>{({ members }) => (members.length ? <div className="table-wrap"><table>
-        <thead><tr><th>{t('name')}</th><th>{t('username')}</th><th>{t('role')}</th>{manage && <th>{t('actions')}</th>}</tr></thead>
+      <Loaded state={state}>{({ members, weekend }) => (members.length ? <><div className="table-wrap"><table>
+        <thead><tr><th>{t('name')}</th><th>{t('username')}</th><th>{t('role')}</th>{(manage || plan) && <th>{t('actions')}</th>}</tr></thead>
         <tbody>{members.map(m => {
           const mine = manage && (m.role !== 'manager' || appoint) && m.user_id !== user.id;
           return (
-            <tr key={m.user_id}><td>{m.full_name} {!m.is_active && <Tag>{t('disabled')}</Tag>}{m.waiting && m.is_active && <Tag kind="warn">{t('iv_waiting')}</Tag>}</td><td><bdi>{m.username}</bdi></td>
+            <tr key={m.user_id}><td>{m.full_name} {!m.is_active && <Tag>{t('disabled')}</Tag>}{m.waiting && m.is_active && <Tag kind="warn">{t('iv_waiting')}</Tag>}{works(m) && m.weekend && !sameWeek(m.weekend, weekend) && <span className="muted small block-line">{t('wd_person_off', { days: names(m.weekend) })}</span>}</td><td><bdi>{m.username}</bdi></td>
               <td>{mine ? <select aria-label={`${t('role')}: ${m.full_name}`} value={m.role} onChange={e => run(() => api.patch(`${p.url}/members/${m.user_id}`, { role: e.target.value }))}>{roles.map(r => <option key={r} value={r}>{t('role_' + r)}</option>)}</select> : t('role_' + m.role)}</td>
-              {manage && <td>{mine && <span className="row">{invite && m.waiting && m.is_active && <button className="btn small" onClick={() => again(m)}>{t('iv_again')}</button>}<button className="btn small" onClick={() => setAsk(m)}>{t('remove')}</button></span>}</td>}</tr>
+              {(manage || plan) && <td><span className="row">{plan && works(m) && <button className="btn small" aria-label={t('wd_edit_of', { name: m.full_name })} onClick={() => setDays(m)}>{t('wd_edit')}</button>}{mine && <>{invite && m.waiting && m.is_active && <button className="btn small" onClick={() => again(m)}>{t('iv_again')}</button>}<button className="btn small" onClick={() => setAsk(m)}>{t('remove')}</button></>}</span></td>}</tr>
           );
         })}</tbody>
-      </table></div> : <p className="empty muted">{t('none')}</p>)}</Loaded>
+      </table></div><p className="muted small wd-note">{t('wd_project', { days: names(weekend) })}</p></> : <p className="empty muted">{t('none')}</p>)}</Loaded>
       {adding === 'find' && <AddMember p={p} roles={roles} may={may} onInvite={invite ? () => setAdding('invite') : null} onClose={() => setAdding(null)} onAdded={() => { setAdding(null); state.reload(); }} />}
       {adding === 'invite' && <Invite p={p} roles={roles} can={may} onClose={() => setAdding(null)} onDone={() => { setAdding(null); state.reload(); }} />}
+      {days && <AgreedDays p={p} member={days} week={state.data.weekend} onClose={() => setDays(null)} onSaved={() => { setDays(null); show(t('saved')); state.reload(); }} />}
       {ask && <Confirm title={t('remove_member_ask', { name: ask.full_name })} note={t('remove_member_note')} action={t('remove')} onClose={() => setAsk(null)} onConfirm={() => run(() => api.del(`${p.url}/members/${ask.user_id}`))} />}
     </>
   );

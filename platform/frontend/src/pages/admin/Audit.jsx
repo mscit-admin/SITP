@@ -36,11 +36,12 @@ function Pages({ pages, empty, children }) {
 export function AuditList({ url, showProject = false, empty }) {
   const { t, nm, time, field, lang, weekday } = useI18n(), word = useWord(), pages = usePages(url), { rows, names } = pages;
   const value = (k, v) => {
+    if (v === null && ['weekend', 'agreed_weekend'].includes(k)) return t(k === 'weekend' ? 'wd_audit_org' : 'wd_audit_project');
     if (v === null || v === undefined || v === '') return '—';
     if (['enabled', 'direct', 'chat_direct'].includes(k) && typeof v === 'boolean') return t(`word_${k === 'enabled' ? k : 'direct'}_${v}`);
     if (typeof v === 'boolean') return t(v ? 'yes' : 'no');
     if (names[k]?.[v]) return nm(names[k][v]);
-    if (k === 'weekend') return v.map(weekday).join(lang === 'ar' ? '، ' : ', ') || '—';
+    if (['weekend', 'agreed_weekend'].includes(k)) return v.map(weekday).join(lang === 'ar' ? '، ' : ', ') || t('wd_every');
     if (k === 'columns') return v.map(c => <bdi key={c.name_ar + c.name_en}>{nm(c)}</bdi>).flatMap((x, i) => (i ? [lang === 'ar' ? '، ' : ', ', x] : [x]));
     if (k === 'status') return t('status_' + v);
     if (k === 'role') return t('role_' + v);

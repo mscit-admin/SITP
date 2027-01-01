@@ -28,10 +28,11 @@ export async function mayHandle(req, userId, ...roles) {
   for (const role of roles) if (!(await permissionsOf(role)).every(req.scope.can)) throw forbidden({ reason: 'role_above_own' });
 }
 
-// waiting: has never signed in. roles: what each role may do now, for the forms of those who give them.
+// weekend: the weekly days off of the project; of a member: those agreed with them, or null. waiting: has never signed in. roles: what each role may do now, for the forms of those who give them.
 r.get('/', need('task.view'), async (req, res) => {
   const manage = req.scope.can('members.manage');
-  res.json({ ...(manage ? { roles: Object.fromEntries(await Promise.all(ROLES.map(async x => [x, await permissionsOf(x)]))) } : {}), members: (await query(`SELECT u.id AS user_id, u.username, u.full_name, u.is_active, m.role, m.added_at${manage ? ', u.last_login_at IS NULL AS waiting' : ''}
+  const weekend = (await query('SELECT coalesce((SELECT weekend FROM project_weeks WHERE project_id = $1), (SELECT weekend FROM calendar)) AS weekend', [req.scope.projectId])).rows[0].weekend;
+  res.json({ weekend, ...(manage ? { roles: Object.fromEntries(await Promise.all(ROLES.map(async x => [x, await permissionsOf(x)]))) } : {}), members: (await query(`SELECT u.id AS user_id, u.username, u.full_name, u.is_active, m.role, m.added_at, m.weekend${manage ? ', u.last_login_at IS NULL AS waiting' : ''}
     FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1
     ORDER BY array_position(ARRAY['manager','member','observer','client'], m.role), u.full_name`, [req.scope.projectId])).rows });
 });
