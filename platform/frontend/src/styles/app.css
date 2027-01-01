@@ -54,6 +54,7 @@ dialog { inline-size: min(36rem, calc(100vw - 2rem)); max-block-size: calc(100dv
 .dialog-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-block-start: 1rem; }
 .toast-area { position: fixed; inset-block-end: 1.25rem; inset-inline: 1rem; display: grid; place-items: center; pointer-events: none; z-index: 40; }
 .toast { background: #171717; color: #fff; border-radius: var(--r); padding: .5rem 1rem; max-inline-size: 36rem; box-shadow: var(--shadow); } .toast.bad { background: var(--bad); }
+.toast button { pointer-events: auto; background: none; border: 0; padding: .1rem .3rem; margin-inline-start: .8rem; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .toast button:focus-visible { outline-color: #fff; }
 
 /* sign-in */
 .auth { min-block-size: 100dvh; background: var(--side); display: grid; place-items: center; padding: 1rem; } .auth .card { inline-size: min(26rem, 100%); padding: 2rem; border: 0; border-radius: 16px; box-shadow: 0 0 1px #00000059, 0 2px 8px #00000014; } .auth .brand { color: var(--accent); } .auth h1 { margin-block-end: .8rem; }
@@ -105,7 +106,7 @@ h2 > span > small { font-weight: 400; font-size: .86rem; }
 
 /* Gantt */
 .seg { display: inline-flex; } .seg .btn { border-radius: 0; margin-inline-start: -1px; } .seg .btn:first-child { border-start-start-radius: 6px; border-end-start-radius: 6px; } .seg .btn:last-child { border-start-end-radius: 6px; border-end-end-radius: 6px; } .seg .btn[aria-pressed=true] { background: var(--accent); color: #fff; }
-.gantt { display: flex; overflow: auto; max-block-size: 75vh; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.gantt { display: flex; overflow: auto; max-block-size: 75vh; scroll-padding-inline-start: 15.5rem; scroll-padding-block-start: var(--head); background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .g-names { position: sticky; inset-inline-start: 0; z-index: 4; flex: none; inline-size: 15rem; background: var(--card); border-inline-end: 1px solid var(--line); block-size: max-content; }
 .g-name { block-size: var(--row); line-height: var(--row); padding-inline: .7rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .9rem; } .g-name.h { font-weight: 600; background: var(--bg); }
 .g-head { position: sticky; inset-block-start: 0; z-index: 3; block-size: var(--head); background: var(--card); border-block-end: 1px solid var(--line); font-size: .86rem; color: var(--muted); }
@@ -118,6 +119,14 @@ h2 > span > small { font-weight: 400; font-size: .86rem; }
 .g-stone { inline-size: 16px; block-size: 16px; transform: rotate(45deg); background: var(--accent); border-radius: 2px; } .g-stone.done { background: var(--good); } .g-stone.overdue { background: var(--bad); }
 .dep { fill: none; stroke: #7c7c7c; stroke-width: 1.5; } .dep.conflict { stroke: var(--bad); stroke-dasharray: 4 3; } marker path.tip { position: static; fill: #7c7c7c; } marker path.tip-bad { fill: var(--bad); }
 .g-tip { z-index: 2; inline-size: 260px; display: grid; gap: .1rem; background: #fff; border: 1px solid var(--line); border-radius: 6px; box-shadow: var(--shadow); padding: .5rem .7rem; font-size: .9rem; pointer-events: none; } .g-note { margin-block-start: .6rem; }
+/* dates changed on the chart (components/ganttDrag.js): the held bar, those it pushes, and the new dates beside it */
+.g-bar.can, .g-stone.can { cursor: grab; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } button.g-stone { border: 0; padding: 0; }
+.g-edge { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: min(8px, 33%); cursor: ew-resize; } .g-edge.end { inset-inline: auto 0; } .g-bar:hover .g-edge, .g-bar[data-held] .g-edge { border-inline-start: 3px solid var(--text); } .g-bar:hover .g-edge.end, .g-bar[data-held] .g-edge.end { border-inline: 0; border-inline-end: 3px solid var(--text); }
+.gantt[data-drag] { user-select: none; -webkit-user-select: none; } .gantt[data-drag] .g-tip { display: none; } .gantt[data-drag] .dep { opacity: .25; } .gantt[aria-busy=true] .g-bar { cursor: progress; }
+.gantt .g-bar:is([data-held], [data-pushed]) { opacity: 1; z-index: 1; box-shadow: inset 0 0 0 1px var(--c), 0 0 0 2px #fff, 0 0 0 3.5px var(--c); } .gantt [data-held] { cursor: grabbing; }
+.g-when { position: fixed; z-index: 30; display: grid; gap: .1rem; max-inline-size: 18rem; background: #171717; color: #fff; border-radius: 6px; padding: .3rem .6rem; font-size: .9rem; pointer-events: none; } .g-when[hidden] { display: none; } .g-when strong { white-space: nowrap; } .g-when span:empty { display: none; }
+.g-keys { display: none; } @media (any-hover: hover) { .g-keys { display: inline; } }      /* not on phones; still read out */
+.g-say { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* critical path: a dark ring, a thick arrow and a bold name; the colours of the schedule stay as they are */
 .path .g-bar.critical { box-shadow: inset 0 0 0 1px var(--c), 0 0 0 1.5px #fff, 0 0 0 3.5px var(--text); } .path .g-bar:not(.critical, :hover, :focus-visible), .path .dep:not(.critical) { opacity: .4; }
 .path .g-name.critical { font-weight: 700; } .path .g-name:not(.critical, .h) .t-title { color: var(--muted); font-weight: 400; } .path .g-bar.critical:focus-visible { outline-offset: 5px; }
@@ -125,6 +134,6 @@ h2 > span > small { font-weight: 400; font-size: .86rem; }
 .g.critical { --c: #fff; box-shadow: 0 0 0 2px var(--text); margin-inline: 2px; } .g-path { margin-block-end: .6rem; }
 @media (max-width: 760px) {
   .overview { grid-template-columns: 1fr; } .components li { grid-template-columns: 1fr auto; } .components .c-name { grid-column: 1 / -1; } 
-  .g-names { inline-size: 8.5rem; } .board { grid-template-columns: repeat(var(--n), 80vw); }
+  .g-names { inline-size: 8.5rem; } .gantt { scroll-padding-inline-start: 9rem; } .board { grid-template-columns: repeat(var(--n), 80vw); }
 }
 .mention { background: var(--accent-soft); color: var(--accent-ink); border-radius: 4px; padding: 0 .2rem; font-weight: 600; }

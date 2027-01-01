@@ -42,6 +42,7 @@ test('a project of others answers exactly like one that does not exist, on every
       ['POST', `/${k}/${x.id}/archive`, {}], ['POST', `/${k}/${x.id}/restore`, {}]]),
     ['PATCH', `/groups/${A.group.id}`, { weight: 2 }], ['PATCH', `/components/${A.comp.id}`, { weight: 2 }],
     ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['GET', '/schedule'], ['GET', '/report'], ['GET', '/report.xlsx'], ['GET', '/plan'], ['GET', '/tasks/number/1'], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }], ['POST', '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }],
+    ['POST', '/tasks/shift', { task_id: A.task.id, version: 1, planned_due: '2030-01-01', followers: true, stamp: 'x' }], ['POST', '/tasks/shift/undo', { tasks: [[A.task.id, 1, null, '2030-01-01']] }],
     ['GET', '/approvals'], ['GET', '/approvals/count'], ['POST', '/approvals/1/approve', { revision: 1 }], ['POST', '/approvals/1/reject', { revision: 1 }], ['POST', '/approvals/approve', { requests: [{ id: 1, revision: 1 }] }], ['DELETE', '/approvals/1']];
   for (const [m, path, body] of routes) {
     const theirs = await c.call(m, A.url + path, body), none = await c.call(m, '/projects/999999' + path, body);
@@ -63,6 +64,7 @@ test('ids of another project do not exist inside one\'s own project', async () =
     ['PATCH', `/members/${A.mgr}`, { role: 'member' }], ['DELETE', `/members/${A.mgr}`],
     ['PATCH', `/milestones/${A.milestone.id}`, { name_en: 'x' }], ['POST', `/milestones/${A.milestone.id}/archive`, {}],
     ['POST', '/tasks/plan', { task_ids: [B.task.id, A.task.id], planned_due: '2030-01-01' }], ['POST', `/tasks/${A.task.id}/move`, { stage: 'doing', version: 1 }],
+    ['POST', '/tasks/shift', { task_id: A.task.id, version: 1, planned_due: '2030-01-01', followers: true, stamp: 'x' }], ['POST', '/tasks/shift/undo', { tasks: [[B.task.id, 1, null, '2030-01-01'], [A.task.id, 1, null, '2030-01-01']] }],
     ['PATCH', `/tasks/${B.task.id}`, { depends_on: [A.task.id], version: 1 }], ['POST', '/tasks', { title_ar: 'x', title_en: 'x', component_id: B.comp.id, depends_on: [A.task.id] }],
   ]) assert.equal((await c.call(m, B.url + path, body)).status, 404, `${m} ${path}`);
   assert.equal((await c.get(`${B.url}/tasks?component_id=${A.comp.id}`)).data.total, 0);
@@ -127,6 +129,8 @@ test('roles: member updates progress only, observer reads, client sees overall p
     assert.equal(await status(who, 'GET', url + '/audit'), 403);
     assert.equal(await status(who, 'POST', url + '/milestones', { name_ar: 'x', name_en: 'x', due_date: '2030-01-01' }), 403);
     assert.equal(await status(who, 'POST', url + '/tasks/plan', { task_ids: [A.task.id], planned_due: '2030-01-01' }), 403);
+    assert.equal(await status(who, 'POST', url + '/tasks/shift', { task_id: A.task.id, version: 1, planned_due: '2030-01-01', followers: true, stamp: 'x' }), 403);
+    assert.equal(await status(who, 'POST', url + '/tasks/shift/undo', { tasks: [[A.task.id, 1, null, '2030-01-01']] }), 403);
     assert.equal((await people['a1-' + who].put('/calendar/weekend', { weekend: [] })).status, 403);
   }
   assert.equal(await status('observer', 'GET', url + '/tasks'), 200);
