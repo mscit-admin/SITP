@@ -3,7 +3,7 @@ import { Area, Confirm, Field, Form, Input, Loaded, useLoad, useToast } from '..
 import Icon from '../../components/Icon.jsx';
 import { builtIn, useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
-import { DEFAULT_ICON, Logo, contrast, isColor, readable, shades, useBranding } from '../../lib/branding.jsx';
+import { DEFAULT_ICON, Logo, contrast, isColor, readable, shades, useBranding, PRESETS } from '../../lib/branding.jsx';
 
 const TEXTS = ['name_ar', 'name_en', 'message_ar', 'message_en', 'color'], IMAGES = ['logo', 'icon'];
 const MAX = 64 * 1024, fail = code => Object.assign(new Error(code), { code });
@@ -105,6 +105,7 @@ function Colour({ value, onChange }) {
         <input type="text" dir="ltr" aria-label={t('br_color_code')} maxLength={7} spellCheck={false} value={value} onChange={e => onChange(e.target.value.trim())} />
         {ok && ratio < 4.5 && <button type="button" className="btn small" onClick={() => onChange(readable(value, '#ffffff'))}>{t('br_darker')}</button>}
       </div>
+      <div className="br-presets" role="group" aria-label={t('br_presets')}>{PRESETS.map(([k, c]) => <button key={k} type="button" className="btn small" aria-pressed={value.toLowerCase() === c} onClick={() => onChange(c)}><i style={{ background: c }} />{t('br_p_' + k)}</button>)}</div>
       <small className={ok && ratio >= 4.5 ? 'muted' : 'bad-text'} role="status">{ok ? <>{t('br_contrast')} <bdi className="num">{(Math.floor(ratio * 100) / 100).toFixed(2)}:1</bdi> – {t(ratio >= 4.5 ? 'br_contrast_ok' : 'br_contrast_low')}</> : t('br_color_format')}</small>
     </>}</Field>
   );

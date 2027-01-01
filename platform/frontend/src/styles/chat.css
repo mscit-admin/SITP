@@ -10,7 +10,7 @@
 /* the name is a box of its own, so a long one loses its own end, also a Latin one in Arabic */
 .chat-name { flex: 1; min-inline-size: 0; display: flex; gap: .3em; white-space: nowrap; } .chat-name bdi { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; } .chat-row.unread .chat-name { font-weight: 700; }
 .chat-row .tag { font-size: .72rem; padding-inline: .4rem; }
-.chat-n { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 .45rem; font-size: .8rem; font-weight: 700; line-height: 1.5; } .muted-row .chat-n { background: #e2e2e2; color: #525252; }
+.chat-n { background: var(--accent); color: #fff; border-radius: 9px; padding: 0 .45rem; font-size: .8rem; font-weight: 700; line-height: 1.5; } .muted-row .chat-n { background: #dbe3ec; color: #44546a; }
 
 .chat-head { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .8rem; padding: .6rem .9rem; border-block-end: 1px solid var(--line); } .chat-title { flex: 1; min-inline-size: 9rem; } .chat-title h2 { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; } .chat-back { display: none; }
 .chat.shut { display: block; block-size: auto; margin: 0; }

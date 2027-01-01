@@ -8,7 +8,7 @@
 .rp-value { display: flex; align-items: center; gap: .6rem; } .rp-value .bar { flex: 1; } .rp-value bdi { min-inline-size: 3.2rem; }
 @media (max-width: 700px) { .paper { padding: 1.1rem 1rem; } .rp-figures { grid-template-columns: 1fr 1fr; } .paper section { overflow-x: auto; } .rp-head { flex-wrap: wrap; } }
 @media print {
-  @page { size: A4; margin: 14mm 12mm 16mm; @bottom-center { content: counter(page); font: 8pt sans-serif; color: #666; } }
+  @page { size: A4; margin: 14mm 12mm 16mm; @bottom-center { content: counter(page); font: 8pt sans-serif; color: #5a6878; } }
   .report-page { font-size: 11px; } .report-page body { background: #fff; }
   .report-page :is(.side, .bar-top, .ann-bar, .no-print, .toast-area, .project-head, .notice, .skip) { display: none !important; } .report-page .shell { display: block; } .report-page .page { max-inline-size: none; padding: 0; margin: 0; }
   .paper { inline-size: auto; border: 0; box-shadow: none; padding: 0; border-radius: 0; } .paper * { print-color-adjust: exact; -webkit-print-color-adjust: exact; } .paper section { overflow: visible; }

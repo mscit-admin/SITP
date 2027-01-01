@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import '../styles/branding.css';
 import { api } from './api.js';
 
-export const DEFAULT_COLOR = '#171717';
+export const DEFAULT_COLOR = '#163a63';
 export const DEFAULT_ICON = '/favicon.svg';
 const DEFAULTS = { name_ar: '', name_en: '', message_ar: '', message_en: '', color: DEFAULT_COLOR, logo: null, icon: null };
 
@@ -18,12 +18,14 @@ export function readable(color, ...backgrounds) {
   while (backgrounds.some(b => contrast(c, b) < 4.5)) c = hex(rgb(c).map(x => x * 0.96));
   return c;
 }
-// accent: fills under white text; dark: their hover; soft: light backgrounds; ink: the accent as text on light backgrounds
+// For the branding page: colours institutions use, all readable under white text.
+export const PRESETS = [['navy', DEFAULT_COLOR], ['green', '#14532d'], ['teal', '#0b4f5c'], ['burgundy', '#6b1d2e'], ['slate', '#334155'], ['black', '#1f2328']];
+// accent: fills under white text; dark: their hover; nav: the dark frame; soft: light backgrounds; ink: the accent as text on light backgrounds
 export function shades(color) {
-  const v = (accent, dark, soft, ink) => ({ '--accent': accent, '--accent-dark': dark, '--accent-soft': soft, '--accent-ink': ink });
-  if (color === DEFAULT_COLOR) return v(color, '#383838', '#ededed', color);             // as in app.css
+  const v = (accent, dark, soft, ink) => ({ '--accent': accent, '--accent-dark': dark, '--nav': dark, '--accent-soft': soft, '--accent-ink': ink });
+  if (color === DEFAULT_COLOR) return v(color, '#0f2a49', '#e6edf5', color);             // as in app.css
   const soft = hex(rgb(color).map(x => 255 - (255 - x) * 0.11));
-  return v(color, hex(rgb(color).map(x => x * 0.76)), soft, readable(color, soft, '#f8f8f8'));
+  return v(color, hex(rgb(color).map(x => x * 0.73)), soft, readable(color, soft, '#f3f6fa'));
 }
 
 // ---- what is shown now ----

@@ -89,7 +89,7 @@ function Milestones({ d }) {
   return (
     <section className="card"><h2>{t('da_milestones')}</h2>
       {list.length ? <><p className="muted small">{t('da_milestones_hint', { n: d.ahead })}</p><ul className="notes flat">{list.map(m => <li key={m.id} className="row between top-align dash-stone"><span><Link to={`/projects/${m.project.id}/schedule`}>{nm(m)}</Link>
-        <span className="muted small block-line">{nm(m.project)} · <span className="nowrap">{day(m.due_date)}</span></span></span><span><State s={m.schedule} milestone /></span></li>)}</ul>{more}</> : <p className="muted">{t('da_no_milestones')}</p>}</section>
+        <span className="muted small block-line"><bdi>{nm(m.project)}</bdi> · <bdi className="nowrap">{day(m.due_date)}</bdi></span></span><span><State s={m.schedule} milestone /></span></li>)}</ul>{more}</> : <p className="muted">{t('da_no_milestones')}</p>}</section>
   );
 }
 

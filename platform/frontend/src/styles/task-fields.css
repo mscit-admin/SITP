@@ -5,7 +5,7 @@
 .prio.p-urgent, .prio.p-high { font-weight: 600; padding: .05rem .45rem; border-radius: 4px; } .prio.p-urgent { background: var(--bad); color: #fff; } .prio.p-high { background: var(--warn-soft); color: var(--warn); }
 .ttype.y-bug { color: var(--bad); } .ttype.y-feature { color: var(--good); } .ttype.y-improvement { color: #5b3aa0; }
 ul.labels.labels { display: flex; flex-wrap: wrap; gap: .25rem; margin: 0; } ul.labels.labels > li { border: 0; padding: 0; } /* stronger than the lists around it */ .label { display: inline-block; font-size: .8rem; line-height: 1.5; padding: 0 .5rem; border-radius: 99px; overflow-wrap: anywhere; background: var(--b); color: var(--i); }
-.c-gray { --b: #ededed; --i: #525252; } .c-blue { --b: #dfebfa; --i: #1d4f8f; } .c-green { --b: #e1f3e8; --i: #17693f; } .c-yellow { --b: #fbf0c4; --i: #6b5200; }
+.c-gray { --b: #e3eaf2; --i: #44546a; } .c-blue { --b: #dfebfa; --i: #1d4f8f; } .c-green { --b: #e1f3e8; --i: #17693f; } .c-yellow { --b: #fbf0c4; --i: #6b5200; }
 .c-orange { --b: #fde6d3; --i: #8a4200; } .c-red { --b: #fcdedc; --i: #a3211a; } .c-purple { --b: #ece4fa; --i: #5b3aa0; } .c-pink { --b: #fbe3ef; --i: #9a2463; }
 
 .t-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .1rem .7rem; } .t-title { font-weight: 500; color: inherit; text-decoration: none; } .t-title:hover { text-decoration: underline; }
