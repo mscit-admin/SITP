@@ -11,6 +11,8 @@ import ChatBadge from './ChatBadge.jsx';
 import { enough, ICON, linkTo, Marked, placeOf, TYPES, useSearch } from './Found.jsx';
 import Icon from './Icon.jsx';
 import { LangButton } from './LangButton.jsx';
+import Presence from './Presence.jsx';
+import '../styles/attendance.css';
 
 const Ctx = createContext(null);
 const KEY = 'pmp.side';
@@ -54,6 +56,7 @@ function UserMenu() {
       <button type="button" className="avatar" aria-expanded={open} aria-label={`${t('profile')}: ${user.full_name}`} onClick={() => setOpen(!open)}>{initials(user.full_name)}</button>
       {open && <div className="user-menu" onClick={e => { if (e.target.closest('a')) setOpen(false); }}>
         <p><strong>{user.full_name}</strong><bdi className="muted small">@{user.username}</bdi></p>
+        {user.attendance?.mine && <Presence small />}
         <Link to="/profile">{t('profile')}</Link><LangButton save /><button type="button" className="link" onClick={signOut}>{t('sign_out')}</button>
       </div>}
     </div>
@@ -123,7 +126,7 @@ export default function Shell({ children }) {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
-  const main = useMemo(() => [...(user.dashboard ? [{ to: '/dashboard', label: t('dashboard'), icon: 'dashboard' }] : []), { to: '/projects', label: t('projects'), icon: 'projects', end: true }, { to: '/my-tasks', label: t('my_tasks'), icon: 'tasks' }], [t, user.dashboard]);
+  const main = useMemo(() => [...(user.dashboard ? [{ to: '/dashboard', label: t('dashboard'), icon: 'dashboard' }] : []), { to: '/projects', label: t('projects'), icon: 'projects', end: true }, { to: '/my-tasks', label: t('my_tasks'), icon: 'tasks' }, ...(user.attendance?.mine || user.attendance?.team ? [{ to: '/attendance', label: t('attendance'), icon: 'attendance' }] : [])], [t, user.dashboard, user.attendance]);
   const items = place?.groups.flatMap(g => g.items) ?? [];
   const here = items.filter(i => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + '/'))).sort((a, b) => b.to.length - a.to.length)[0];
   const task = place?.find && /\/task\/(\d+)$/.exec(pathname)?.[1];

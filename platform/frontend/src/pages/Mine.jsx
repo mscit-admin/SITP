@@ -26,8 +26,9 @@ export function MyTasks() {
 
 // What a notification says: what happened, who did it (the last one of several) and where. Dates only say what they are.
 function useNews() {
-  const { t, lang } = useI18n();
+  const { t, lang, day } = useI18n();
   return n => {
+    if (n.kind.startsWith('leave')) return t('nt_' + (n.leave_status === 'cancelled' ? 'leave_cancelled' : n.kind), { who: n.actor, from: day(n.first_day), to: day(n.last_day) });
     const key = `${n.project_code}-${n.number}`, who = n.actor, what = (n.fields ?? []).map(f => t('nf_' + f)).join(lang === 'ar' ? '، ' : ', '), many = n.times > 1;
     if (n.kind === 'chat_mention') return t('nt_chat', { who, channel: n.channel_general ? t('nt_general') : n.channel });
     if (n.kind === 'group_mention') return t('nt_group', { who, group: n.group_name });
@@ -39,7 +40,7 @@ function useNews() {
     return n.kind === 'assigned' && who ? t('nt_assigned', { who, key }) : t('n_' + n.kind);
   };
 }
-const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.kind === 'project_added' ? `/projects/${n.project_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
+const target = n => (n.kind.startsWith('leave') ? '/attendance' + (n.kind === 'leave_asked' ? '/team' : '') : n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.kind === 'project_added' ? `/projects/${n.project_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
 const LIMIT = 100;                                       // rows of the list (services/notifications.js)
 
 export function Notifications() {

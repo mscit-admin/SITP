@@ -45,7 +45,7 @@ test('a project of others answers exactly like one that does not exist, on every
     ['POST', '/tasks/shift', { task_id: A.task.id, version: 1, planned_due: '2030-01-01', followers: true, stamp: 'x' }], ['POST', '/tasks/shift/undo', { tasks: [[A.task.id, 1, null, '2030-01-01']] }],
     ['GET', '/approvals'], ['GET', '/approvals/count'], ['POST', '/approvals/1/approve', { revision: 1 }], ['POST', '/approvals/1/reject', { revision: 1 }], ['POST', '/approvals/approve', { requests: [{ id: 1, revision: 1 }] }], ['DELETE', '/approvals/1'],
     ['GET', '/filters'], ['POST', '/filters', { name: 'x', fields: { priority: 'high' } }], ['PATCH', '/filters/1', { name: 'x' }], ['DELETE', '/filters/1'], ['PUT', '/filters/default', { page: 'list', use: 'overdue' }],
-    ['GET', '/working-days'], ['PUT', '/working-days', { weekend: [5] }], ['POST', '/working-days/days', { works: false, from: '2030-01-01', to: '2030-01-01', name_ar: 'x', name_en: 'x' }], ['DELETE', '/working-days/days/2030-01-01'], ['PUT', `/members/${A.mgr}/working-days`, { weekend: [5] }]];
+    ['GET', '/absences'], ['GET', '/working-days'], ['PUT', '/working-days', { weekend: [5] }], ['POST', '/working-days/days', { works: false, from: '2030-01-01', to: '2030-01-01', name_ar: 'x', name_en: 'x' }], ['DELETE', '/working-days/days/2030-01-01'], ['PUT', `/members/${A.mgr}/working-days`, { weekend: [5] }]];
   for (const [m, path, body] of routes) {
     const theirs = await c.call(m, A.url + path, body), none = await c.call(m, '/projects/999999' + path, body);
     assert.equal(theirs.status, 404, `${m} ${path}`);

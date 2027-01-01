@@ -82,7 +82,6 @@ td strong { font-weight: 600; }
 .notes { margin-block-start: 1rem; } .notes li { border-block-start: 1px solid var(--line); padding-block: .6rem; } .notes p { margin: 0; }
 .t-name { min-inline-size: 11rem; } .selection { background: var(--accent-soft); border-radius: var(--radius); padding: .5rem .8rem; } .tag.warn { background: var(--warn-soft); color: var(--warn); }
 .top-align { align-items: flex-start; } .block-line { display: block; } .notes.flat { margin: 0; } .notes.flat li:first-child { border: 0; } .pick.tall { max-block-size: none; } .bad-text { color: var(--bad); }
-.count { background: #fff; color: var(--accent); border-radius: 9px; padding: 0 .4rem; font-size: .86rem; font-weight: 600; display: inline-block; line-height: 1.4; }
 
 /* schedule. Series colours: checked for contrast and colour-blind separation on white */
 .figures { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem 1.5rem; margin: 0 0 1rem; } .fig { font-size: 1.5rem; font-weight: 600; line-height: 1.4; } .block { margin-block-end: 1rem; }

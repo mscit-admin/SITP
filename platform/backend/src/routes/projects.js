@@ -7,6 +7,7 @@ import { copyProject } from '../services/copy.js';
 import { audit, diff } from '../services/logs.js';
 import { overdueCounts, statusCounts, trees } from '../services/structure.js';
 import { bad, bool, conflict, date, id, oneOf, parse, text } from '../utils/http.js';
+import absences from './absences.js';
 import approvals from './approvals.js';
 import attachments from './attachments.js';
 import channels from './channels.js';
@@ -113,7 +114,7 @@ scoped.post('/copy', requireAdmin, async (req, res) => {
 
 scoped.get('/audit', need('audit.view'), async (req, res) => res.json(await auditPage(req.query, req.scope.projectId)));
 scoped.use('/members', members);
-scoped.use(labelRoutes, filters, checklist, attachments, channels, watch, report, approvals, workingDays);
+scoped.use(labelRoutes, filters, checklist, attachments, channels, watch, report, approvals, workingDays, absences);
 scoped.use(structure);
 r.use('/:projectId', scoped);
 

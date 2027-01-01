@@ -17,6 +17,7 @@ import { messages as base } from './messages.js';
 import * as talkChat from './talk/chat.js';
 import * as talkSearch from './talk/search.js';
 import * as talkWatch from './talk/watch.js';
+import * as taskAttendance from './task/attendance.js';
 import * as taskApprovals from './task/approvals.js';
 import * as taskCopy from './task/copy.js';
 import * as taskCritical from './task/critical.js';
@@ -29,7 +30,7 @@ import * as taskFilters from './task/filters.js';
 import * as taskFiles from './task/files.js';
 import * as taskWorkingDays from './task/workingdays.js';
 
-const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, taskDashboard, talkChat, talkWatch, taskCritical, adminImport, adminOffsite, adminInvite, taskApprovals, taskFilters, talkSearch, taskGanttDrag, taskCopy, taskWorkingDays];
+const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, taskDashboard, talkChat, talkWatch, taskCritical, adminImport, adminOffsite, adminInvite, taskApprovals, taskFilters, talkSearch, taskGanttDrag, taskCopy, taskWorkingDays, taskAttendance];
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 export const builtIn = (lang, key = 'app') => messages[lang][key];        // before the changes of the branding page

@@ -2,6 +2,7 @@ import { createApp } from './app.js';
 import { assertConfig, config } from './config.js';
 import { migrate } from './db/migrate.js';
 import { pool } from './db/pool.js';
+import { sweep } from './services/attendance.js';
 import { cleanUploads } from './services/attachments.js';
 import { dailyBackup, restorePending } from './services/backup.js';
 import { copyDue, copyNow } from './services/offsite.js';
@@ -35,6 +36,11 @@ setInterval(cleanMailLog, 3600_000).unref();
 
 setInterval(() => dailyBackup().then(name => { if (name) copyNow(); }).catch(e => logger.error({ err: e.message }, 'daily backup failed')), 60_000).unref();
 setInterval(() => copyDue().catch(e => logger.error({ err: e.message }, 'copying backups failed')), 60_000).unref();
+
+// Presences that nobody closed, and who is expected today: at start, then every minute
+const presences = () => sweep().catch(e => logger.error({ err: e.message }, 'attendance failed'));
+presences();
+setInterval(presences, 60_000).unref();
 
 let stopping = false;
 // pmp:restart ends with a code that makes systemd start the service again (Restart=on-failure)

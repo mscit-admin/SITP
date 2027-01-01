@@ -18,6 +18,7 @@ const TEXT = {
     note: 'ملاحظة جديدة من {who} على {key}', notes: 'ملاحظات جديدة على {key}: {n}، آخرها من {who}', change: 'تغيير من {who} في {key}: {what}', changes: 'تغييرات في {key}: {n}، آخرها من {who}. شملت: {what}',
     archived: 'أُرشفت {key} بواسطة {who}', restored: 'استُعيدت {key} بواسطة {who}', assigned: 'أُسندت إليك {key} من {who}', assigned_0: 'أُسندت إليك {key}',
     request_asked: 'طلب موافقة من {who} على تغيير في {key}', request_approved: 'وافق {who} على تغييرك في {key}', request_rejected: 'رفض {who} تغييرك في {key}',
+    leave_asked: 'طلب إجازة من {who}: {from} – {to}', leave_approved: 'وافق {who} على إجازتك: {from} – {to}', leave_rejected: 'رفض {who} طلب إجازتك: {from} – {to}', leave_cancelled: 'ألغى {who} إجازتك: {from} – {to}',
     due_soon: 'يقترب موعد {key}', overdue: 'تأخرت {key}', milestone_due_soon: 'يقترب موعد معلم', milestone_overdue: 'تأخر معلم',
     f_percent: 'الإنجاز', f_test_status: 'حالة الاختبار', f_review_status: 'حالة المراجعة', f_assignee_id: 'المسؤول', f_planned_start: 'البدء المخطط', f_planned_due: 'الاستحقاق', f_priority: 'الأولوية',
     f_board_column: 'عمود اللوحة', f_checklist: 'قائمة التحقق', f_files: 'ملف جديد', f_archived: 'الأرشفة', f_restored: 'الاستعادة',
@@ -38,6 +39,7 @@ const TEXT = {
     note: '{who} wrote a note on {key}', notes: '{n} new notes on {key}, the latest by {who}', change: '{who} changed {key}: {what}', changes: '{n} changes in {key}, the latest by {who}. Changed: {what}',
     archived: '{who} archived {key}', restored: '{who} restored {key}', assigned: '{who} assigned {key} to you', assigned_0: '{key} was assigned to you',
     request_asked: '{who} asks you to approve a change in {key}', request_approved: '{who} approved your change in {key}', request_rejected: '{who} rejected your change in {key}',
+    leave_asked: '{who} asks for leave: {from} – {to}', leave_approved: '{who} approved your leave: {from} – {to}', leave_rejected: '{who} rejected your request for leave: {from} – {to}', leave_cancelled: '{who} cancelled your leave: {from} – {to}',
     due_soon: '{key} is due soon', overdue: '{key} is overdue', milestone_due_soon: 'A milestone is due soon', milestone_overdue: 'A milestone is overdue',
     f_percent: 'progress', f_test_status: 'test status', f_review_status: 'review status', f_assignee_id: 'assignee', f_planned_start: 'planned start', f_planned_due: 'due date', f_priority: 'priority',
     f_board_column: 'board column', f_checklist: 'checklist', f_files: 'new file', f_archived: 'archived', f_restored: 'restored',
@@ -81,6 +83,10 @@ ${footer ? `<p style="max-width:560px;margin:14px auto 0;color:#666666;font-size
 function item(n, lang, base) {
   const T = TEXT[lang], many = n.times > 1, first = n.fields?.[0], pick = k => n[`${k}_${lang}`] || n[`${k}_ar`];
   const v = { who: n.actor, key: `${n.project_code}-${n.number}`, n: n.times, what: (n.fields ?? []).map(f => T['f_' + f] ?? f).join(T.and), channel: n.channel_general ? T.general : n.channel, group: n.group_name, project: pick('project'), role: T['role_' + n.my_role] };
+  if (n.kind.startsWith('leave')) {
+    const day = d => wall(lang, new Date(d + 'T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' });
+    return { title: [n.leave_status === 'cancelled' ? 'leave_cancelled' : n.kind, { who: n.actor, from: day(n.first_day), to: day(n.last_day) }], url: `${base}/attendance${n.kind === 'leave_asked' ? '/team' : ''}` };
+  }
   const title = n.kind === 'note' ? (many ? 'notes' : 'note') : n.kind === 'change' ? (many ? 'changes' : ['archived', 'restored'].includes(first) ? first : 'change') : ['assigned', 'project_added'].includes(n.kind) && !n.actor ? n.kind + '_0' : n.kind;
   const path = n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}`
     : n.kind === 'project_added' ? `/projects/${n.project_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? `/projects/${n.project_id}/task/${n.number}` : `/projects/${n.project_id}/schedule`;
