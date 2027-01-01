@@ -18,6 +18,6 @@ export function SessionProvider({ children }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => { refresh(); setSignedOutHandler(() => setState(s => ({ stage: 'signed_out', forgot: s.forgot, expired: true }))); }, [refresh]);
-  const signOut = async () => { await api.post('/auth/logout').catch(() => {}); setState(s => ({ stage: 'signed_out', forgot: s.forgot })); };
+  const signOut = async () => { const r = await api.post('/auth/logout').catch(() => null); setState(s => ({ stage: 'signed_out', forgot: s.forgot, still: r?.still_present })); };
   return <Ctx.Provider value={{ ...state, refresh, signOut }}>{children}</Ctx.Provider>;
 }

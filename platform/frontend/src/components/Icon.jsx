@@ -14,6 +14,7 @@ const P = {
   report: 'M4.5 2.5h5l3 3v7a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM9.3 2.5v3.2h3.2M6 11V9.5M8 11V7.5M10 11V8.7',
   email: 'M3.5 3.5h9a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM2.8 4.5L8 8.7l5.2-4.2',
   approvals: 'M4.5 3.5h-1v10h9v-10h-1M6 2.5h4v2H6zM5.8 9.2l1.6 1.6 3-3.2',
+  attendance: 'M8 13.5a5.5 5.5 0 1 0 0-11 5.5 5.5 0 0 0 0 11zM8 5v3.2l2.2 1.4',
   back: 'M9.5 4L5.5 8l4 4',
 };
 export default function Icon({ name, size = 16 }) {

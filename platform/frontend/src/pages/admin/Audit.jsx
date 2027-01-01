@@ -52,7 +52,7 @@ export function AuditList({ url, showProject = false, empty }) {
     if (k === 'mfa_mode') return word('sec_mfa_', v);
     if (k === 'kind') return word('ann_', v);
     if (['priority', 'type'].includes(k)) return word(k + '_', v);
-    if (['groups_by', 'chat_access'].includes(k)) return word(k + '_', v);
+    if (['groups_by', 'chat_access', 'leave_type'].includes(k)) return word(k + '_', v);
     if (k === 'change_minutes' && v === 0) return t('minutes_0');
     if (k === 'members' && Array.isArray(v)) return v.map((n, i) => <span key={i}>{i > 0 && (lang === 'ar' ? '، ' : ', ')}<bdi>{n}</bdi></span>);
     if (k === 'label_color') return word('color_', v);

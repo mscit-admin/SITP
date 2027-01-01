@@ -33,13 +33,13 @@ export function AuthHead() {
 }
 export default function SignIn() {
   const { t, errText } = useI18n();
-  const { stage, expired, refresh, signOut } = useSession();
+  const { stage, expired, still, refresh, signOut } = useSession();
   return (
     <main className="auth">
       <div className="card">
         <AuthHead />
         {stage === 'verify' ? <Verify onDone={refresh} /> : stage === 'enroll' ? <FirstEnrolment onDone={refresh} /> : (
-          <>{expired && <p className="notice" role="status">{errText({ code: 'not_authenticated' })}</p>}<Credentials onDone={refresh} /></>
+          <>{expired && <p className="notice" role="status">{errText({ code: 'not_authenticated' })}</p>}{still && <p className="notice" role="status">{t('at_still')}</p>}<Credentials onDone={refresh} /></>
         )}
         <div className="auth-foot"><LangButton />{stage !== 'signed_out' && <button className="link" onClick={signOut}>{t('back')}</button>}</div>
       </div>

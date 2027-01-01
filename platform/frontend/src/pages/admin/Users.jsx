@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
-import { Check, Confirm, Copyable, Dialog, Filter, Form, Input, Loaded, ProjectStatus, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
+import { Check, Confirm, Copyable, Dialog, Field, Filter, Form, Input, Loaded, ProjectStatus, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
 import Invite from '../../components/Invite.jsx';
@@ -95,6 +95,7 @@ function User() {
           <section className="card block"><h2>{t('user_account')}</h2>
             <dl className="user-data"><dt>{t('username')}</dt><dd><bdi>{u.username}</bdi></dd><dt>{t('email')}</dt><dd><bdi>{u.email ?? '—'}</bdi></dd>
               <dt>{t('employee_no')}</dt><dd><bdi>{u.employee_no ?? '—'}</bdi></dd><dt>{t('phone')}</dt><dd><bdi dir="ltr">{u.phone ?? '—'}</bdi></dd><dt>{t('job_title')}</dt><dd>{u.job_title || '—'}</dd><dt>{t('department')}</dt><dd>{u.department || '—'}</dd>
+              <dt>{t('manager_id')}</dt><dd>{u.manager ?? '—'}</dd>{u.annual_leave_days !== null && <><dt>{t('annual_leave_days')}</dt><dd>{u.annual_leave_days}</dd></>}
               <dt>{t('last_login')}</dt><dd>{u.last_login_at ? time(u.last_login_at) : t('never')}</dd><dt>{t('two_factor')}</dt><dd>{t(u.totp_enabled ? 'on' : 'off')}</dd>
               <dt>{t('language')}</dt><dd>{u.language === 'ar' ? 'العربية' : 'English'}</dd><dt>{t('created_on')}</dt><dd>{day(u.created_at)}</dd></dl>
             {account.buttons(u)}</section>
@@ -140,11 +141,11 @@ function AddProject({ user, projects, onAdded }) {
 
 function UserForm({ user, mail, onClose, onSaved }) {
   const { t } = useI18n(), [invite, setInvite] = useState(true), canInvite = !user.id && mail;
-  const [f, set] = useState({ full_name: user.full_name ?? '', email: user.email ?? '', employee_no: user.employee_no ?? '', phone: user.phone ?? '', job_title: user.job_title ?? '', department: user.department ?? '', is_system_admin: !!user.is_system_admin, ...(user.id ? { is_active: user.is_active } : { username: '' }) });
-  const on = k => v => set({ ...f, [k]: v });
+  const [f, set] = useState({ full_name: user.full_name ?? '', email: user.email ?? '', employee_no: user.employee_no ?? '', phone: user.phone ?? '', job_title: user.job_title ?? '', department: user.department ?? '', is_system_admin: !!user.is_system_admin, manager_id: user.manager_id ?? null, annual_leave_days: user.annual_leave_days ?? '', ...(user.id ? { is_active: user.is_active } : { username: '' }) });
+  const on = k => v => set({ ...f, [k]: v }), body = () => ({ ...f, annual_leave_days: f.annual_leave_days === '' ? null : Number(f.annual_leave_days) });
   return (
     <Dialog title={user.id ? `${t('edit')}: ${user.full_name}` : t('new_user')} onClose={onClose}>
-      <Form onCancel={onClose} onSubmit={async () => onSaved(user.id ? await api.patch(`/users/${user.id}`, f) : await api.post('/users', { ...f, ...(canInvite && invite && f.email.trim() ? { send_link: true } : {}) }))}>
+      <Form onCancel={onClose} onSubmit={async () => onSaved(user.id ? await api.patch(`/users/${user.id}`, body()) : await api.post('/users', { ...body(), ...(canInvite && invite && f.email.trim() ? { send_link: true } : {}) }))}>
         <Input label={t('full_name')} required value={f.full_name} onChange={on('full_name')} />
         {!user.id && <Input label={t('username')} dir="ltr" autoCapitalize="none" required value={f.username} onChange={on('username')} />}
         <Input label={`${t('email')} (${t('optional')})`} type="email" dir="ltr" value={f.email} onChange={on('email')} />
@@ -154,10 +155,24 @@ function UserForm({ user, mail, onClose, onSaved }) {
           <Input label={`${t('job_title')} (${t('optional')})`} maxLength={100} value={f.job_title} onChange={on('job_title')} />
           <Input label={`${t('department')} (${t('optional')})`} maxLength={100} value={f.department} onChange={on('department')} />
         </div>
+        <ManagerPick self={user.id} value={f.manager_id} onChange={on('manager_id')} />
+        <Input label={`${t('annual_leave_days')} (${t('optional')})`} hint={t('at_own_days_d')} type="number" min={0} max={366} step={1} value={f.annual_leave_days} onChange={on('annual_leave_days')} />
         <Check label={t('system_admin')} value={f.is_system_admin} onChange={on('is_system_admin')} />
         {canInvite && <div><Check label={t('em_invite')} value={invite && !!f.email.trim()} disabled={!f.email.trim()} onChange={setInvite} /><p className="muted small">{t(f.email.trim() ? 'em_invite_d' : 'em_invite_needs')}</p></div>}
         {user.id && <Check label={t('active')} value={f.is_active} onChange={on('is_active')} />}
       </Form>
     </Dialog>
   );
+}
+
+// One person, found by name as in the list of users (lib/people.js)
+function ManagerPick({ self, value, onChange }) {
+  const { t } = useI18n(), users = useLoad(() => api.get('/users').then(r => r.users), []).data ?? [], [q, setQ] = useState('');
+  const chosen = users.find(u => u.id === value), found = q.trim().length < 2 ? null : users.filter(u => u.is_active && u.id !== self && personFinder(q)(u)).slice(0, 8);
+  const label = `${t('manager_id')} (${t('optional')})`, about = u => [u.job_title, u.department].filter(Boolean).join(' · ');
+  if (value) return <div className="field"><span className="muted">{label}</span><div className="at-pick"><span>{chosen?.full_name ?? '…'} {chosen && !chosen.is_active && <Tag>{t('disabled')}</Tag>}</span><button type="button" className="link" aria-label={t('at_manager_remove')} onClick={() => onChange(null)}>{t('remove')}</button></div><small className="muted">{t('at_manager_d')}</small></div>;
+  return <>
+    <Field label={label} hint={t('at_manager_d')}>{id => <input id={id} type="search" autoComplete="off" placeholder={t('at_manager_find')} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />}</Field>
+    {found && <div className="pick found">{found.length ? found.map(u => <button key={u.id} type="button" className="link" onClick={() => { onChange(u.id); setQ(''); }}>+ {u.full_name} <span className="muted small"><bdi>{about(u) || u.username}</bdi></span></button>) : <span className="muted">{t('no_matches')}</span>}</div>}
+  </>;
 }

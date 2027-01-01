@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AwayNote, useAway } from '../components/Away.jsx';
 import Attachments from '../components/Attachments.jsx';
 import Checklist from '../components/Checklist.jsx';
 import CopyTask from '../components/CopyTask.jsx';
@@ -81,7 +82,7 @@ function Body({ p, task, patch, onNote }) {
   const on = open && p.can('task.progress') && mine;
   // the share of the checklist is offered only where the server would take it
   const allowed = n => task.test_status !== 'passed' && (approve || task.review_status !== 'approved' || n >= task.percent);
-  const group = p.groups.find(g => g.components.some(c => c.id === task.component_id));
+  const group = p.groups.find(g => g.components.some(c => c.id === task.component_id)), away = useAway(p);
   return (
     <div className="td-cols">
       <div className="td-main">
@@ -91,6 +92,7 @@ function Body({ p, task, patch, onNote }) {
         <section className="card"><h2>{t('notes')}</h2><Notes p={p} task={task} canAdd={open && p.can('task.progress')} onAdded={onNote} /></section>
       </div>
       <aside className="td-side" aria-label={t('details')}>
+        {task.percent < 100 && <AwayNote items={away.during(task.assignee_id, task.planned_start, task.planned_due)} />}
         <div className="card td-state">
           <Percent value={task.percent} disabled={!on} onSave={n => patch({ percent: n })} />
           <Select label={t('test_status')} className={'pill t-' + task.test_status} disabled={!on} value={task.test_status} onChange={v => patch({ test_status: v })} options={TEST.map(s => [s, t('test_' + s)])} />

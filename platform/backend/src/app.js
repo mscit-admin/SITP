@@ -7,6 +7,7 @@ import { query } from './db/pool.js';
 import { requireAuth, sessionMiddleware } from './middleware/auth.js';
 import { accessLog, apiLimiter, csrfGuard, errorHandler, jsonBody } from './middleware/common.js';
 import announcements from './routes/announcements.js';
+import attendance from './routes/attendance.js';
 import auditRoutes from './routes/audit.js';
 import auth from './routes/auth.js';
 import backups from './routes/backups.js';
@@ -24,6 +25,7 @@ import security from './routes/security.js';
 import system from './routes/system.js';
 import userImport from './routes/userimport.js';
 import users from './routes/users.js';
+import { seenMiddleware } from './services/attendance.js';
 import { notFound } from './utils/http.js';
 
 export function createApp() {
@@ -43,7 +45,7 @@ export function createApp() {
 
   const api = express.Router();
   api.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
-  api.use(accessLog, jsonBody, cookieParser(), sessionMiddleware, apiLimiter, csrfGuard);
+  api.use(accessLog, jsonBody, cookieParser(), sessionMiddleware, apiLimiter, csrfGuard, seenMiddleware);
   api.use('/auth', auth);
   api.use('/branding', branding);
   api.use(requireAuth);                                 // everything below needs a complete sign-in
@@ -63,6 +65,7 @@ export function createApp() {
   api.use('/backups', backups);
   api.use('/system', system);
   api.use('/announcements', announcements);
+  api.use('/attendance', attendance);
   api.use(() => { throw notFound(); });
   app.use('/api', api);
 

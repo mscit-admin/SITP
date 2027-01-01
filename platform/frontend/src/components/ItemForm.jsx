@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
+import { AwayNote, useAway } from './Away.jsx';
 import { savedText } from './Requests.jsx';
 import { nextColor } from './LabelsForm.jsx';
 import { priorityOptions, typeOptions } from './TaskBits.jsx';
@@ -19,7 +20,7 @@ export default function ItemForm({ p, level, item, parents, people = [], onClose
     ...(level === 'task' ? { description: item.description ?? '', assignee_id: item.assignee_id ?? '', planned_start: item.planned_start ?? '', planned_due: item.planned_due ?? '', effort_hours: item.effort_hours ?? '', priority: item.priority ?? 'normal', type: item.type ?? 'task',
       ...(item.id ? { actual_start: item.actual_start ?? '', actual_done: item.actual_done ?? '' } : {}) } : {}), ...(key ? { [key]: item[key] } : {}) });
   const [deps, setDeps] = useState(item.depends_on ?? []), [labels, setLabels] = useState(item.labels ?? []), [items, setItems] = useState(item.checklist?.join('\n'));
-  const on = k => v => set({ ...f, [k]: v });
+  const on = k => v => set({ ...f, [k]: v }), away = useAway(p);
   const ids = ls => ls.map(l => l.id).sort((a, b) => a - b), relabelled = String(ids(labels)) !== String(ids(item.id ? item.labels ?? [] : []));
   const save = async () => {
     const body = { ...f, weight: Number(f.weight), sort: Number(f.sort), ...(key ? { [key]: Number(f[key]) } : {}),
@@ -50,6 +51,7 @@ export default function ItemForm({ p, level, item, parents, people = [], onClose
             {item.id && <Input label={t('actual_start')} type="date" value={f.actual_start} onChange={on('actual_start')} />}
             {item.id && <Input label={t('actual_done')} type="date" value={f.actual_done} onChange={on('actual_done')} />}
           </div>
+          <AwayNote items={away.during(f.assignee_id, f.planned_start, f.planned_due)} name={people.find(([v]) => v === Number(f.assignee_id))?.[1]} />
           <Dependencies p={p} self={item.id} value={deps} onChange={setDeps} />
           <Input label={t('effort_hours')} type="number" min={0} max={100000} step="0.1" value={f.effort_hours} onChange={on('effort_hours')} />
           {items !== undefined && <Area label={`${t('chk_title')} (${t('ct_lines')})`} dir="auto" value={items} onChange={setItems} />}</>}

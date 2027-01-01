@@ -30,9 +30,9 @@ export const revokeSessions = (db, userId, exceptId = '') =>
   db.query('UPDATE sessions SET revoked_at=now() WHERE user_id=$1 AND id<>$2 AND revoked_at IS NULL', [userId, exceptId]);
 
 // Under the rules of now, so a shorter length or idle time also applies to sessions that are already open.
-const LIVE = `s.revoked_at IS NULL AND s.expires_at > now() AND s.created_at > now() - make_interval(hours => $1)
+export const LIVE = `s.revoked_at IS NULL AND s.expires_at > now() AND s.created_at > now() - make_interval(hours => $1)
   AND s.last_seen_at > now() - make_interval(mins => $2)`;
-const limits = async () => { const p = await policy(); return [p.session_hours, p.idle_minutes]; };
+export const limits = async () => { const p = await policy(); return [p.session_hours, p.idle_minutes]; };
 
 export const sessionIsLive = async id => (await query(`SELECT 1 FROM sessions s JOIN users u ON u.id = s.user_id WHERE ${LIVE} AND s.id = $3 AND u.is_active`, [...await limits(), id])).rowCount > 0;
 

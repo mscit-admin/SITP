@@ -3,6 +3,7 @@ import ProgressCurve from '../components/ProgressCurve.jsx';
 import { Bar, Check, Loaded, Pct, ProjectStatus, Schedule as State, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
+import { download } from '../lib/download.js';
 import { Logo, useBranding } from '../lib/branding.jsx';
 import { useSession } from '../lib/session.jsx';
 import '../styles/report.css';
@@ -20,13 +21,7 @@ export default function Report({ p }) {
   const print = () => { const old = document.title; document.title = `${p.project.code}-report-${state.data.schedule.today}`; window.addEventListener('afterprint', () => { document.title = old; }, { once: true }); window.print(); };
   const excel = async () => {
     setBusy(true);
-    await attempt(async () => {
-      const res = await fetch(`/api${p.url}/report.xlsx?lang=${lang}`, { credentials: 'same-origin' });
-      if (!res.ok) { const data = await res.json().catch(() => ({})); throw Object.assign(new Error(data.error), { code: data.error ?? 'http_' + res.status, status: res.status, data }); }
-      const url = URL.createObjectURL(await res.blob()), a = Object.assign(document.createElement('a'), { href: url, download: /filename="([^"]+)"/.exec(res.headers.get('content-disposition'))?.[1] ?? 'report.xlsx' });
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    }, null);
+    await attempt(() => download(`${p.url}/report.xlsx?lang=${lang}`, 'report.xlsx'), null);
     setBusy(false);
   };
   useEffect(() => { document.documentElement.classList.add('report-page'); return () => document.documentElement.classList.remove('report-page'); }, []);

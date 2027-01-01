@@ -61,7 +61,8 @@ async function changes(f) {
   const page = cut(await select('audit_log', f, PAGE + 1, `l.seq, l.ts, l.project_id, p.code AS project_code, l.username, l.action, l.entity, l.entity_id,
       l.label, l.old_value, l.new_value`));
   return { ...page, names: { group_id: await names('groups', 'group_id', page.rows), component_id: await names('components', 'component_id', page.rows),
-    assignee_id: await names('users', 'assignee_id', page.rows, 'full_name AS name_ar, full_name AS name_en') } };
+    assignee_id: await names('users', 'assignee_id', page.rows, 'full_name AS name_ar, full_name AS name_en'),
+    manager_id: await names('users', 'manager_id', page.rows, 'full_name AS name_ar, full_name AS name_en') } };
 }
 // One project's own trail (audit.view): pages only, no filters.
 export const auditPage = (q, projectId) => changes({ project: projectId, ...(/^\d{1,15}$/.test(q.before ?? '') ? { before: Number(q.before) } : {}) });

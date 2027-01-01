@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAway } from '../components/Away.jsx';
 import { EDGES, useGanttDrag, width as widthOf } from '../components/ganttDrag.js';
 import ItemForm from '../components/ItemForm.jsx';
 import { PendingMark } from '../components/Requests.jsx';
@@ -24,7 +25,7 @@ export default function Gantt({ p }) {
 
 // Time runs with the reading direction: positions use the inline-start side, and the arrows are mirrored in Arabic.
 function Chart({ p, d, reload }) {
-  const { t, nm, day, shortDay, lang } = useI18n(), { user } = useSession();
+  const { t, nm, day, shortDay, lang } = useI18n(), { user } = useSession(), away = useAway(p);
   const span = useMemo(() => {
     const all = [d.today, ...d.tasks.flatMap(x => (x.planned_due ? [x.planned_start ?? x.planned_due, x.planned_due] : [])), ...d.milestones.map(m => m.due_date)].map(num);
     return [all.reduce((a, b) => Math.min(a, b)), all.reduce((a, b) => Math.max(a, b))];
@@ -115,7 +116,7 @@ function Chart({ p, d, reload }) {
               return <div key="tip" className="g-tip" style={{ insetInlineStart: Math.min(Math.max(0, x(r.task ? start(z) : num(z.due_date))), Math.max(0, width - 270)), ...(up ? { insetBlockEnd: (rows.length - i) * ROW } : { insetBlockStart: (i + 1) * ROW }) }}>
                 <strong>{nm(z, r.task ? 'title' : 'name')}</strong>
                 {r.task && <span className="t-meta"><bdi className="code" dir="ltr">{p.project.code}-{z.number}</bdi><TypeTag value={z.type} /><Priority value={z.priority} /></span>}
-                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}</> : <span className="muted">{day(z.due_date)}</span>}
+                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}{z.percent < 100 && away.during(z.assignee_id, z.planned_start, z.planned_due).map(a => <span key={a.first_day} className="at-late">{t('aw_task', { from: day(a.first_day), to: day(a.last_day) })}</span>)}</> : <span className="muted">{day(z.due_date)}</span>}
                 <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span>{r.task && <PendingMark p={p} items={z.pending} />}</div>;
             })}
           </div>

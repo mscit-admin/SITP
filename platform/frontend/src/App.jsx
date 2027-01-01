@@ -5,6 +5,7 @@ import { useSession } from './lib/session.jsx';
 import Shell from './components/Shell.jsx';
 import Live from './lib/live.jsx';
 import Admin from './pages/admin/Admin.jsx';
+import Attendance from './pages/Attendance.jsx';
 import Chat from './pages/Chat.jsx';
 import Dashboard from './pages/Dashboard.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
@@ -39,6 +40,7 @@ export default function App() {
           {s.user.is_system_admin && <Route path="/admin/*" element={<Admin />} />}
           {['users', 'audit', 'calendar'].map(p => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="/chat/*" element={<Chat />} />
+          {s.user.attendance && (s.user.attendance.mine || s.user.attendance.team) && <Route path="/attendance/*" element={<Attendance />} />}
           <Route path="/search" element={<Search />} />
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/notifications" element={<Notifications />} />
