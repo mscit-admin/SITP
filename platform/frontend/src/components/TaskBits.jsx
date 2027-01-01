@@ -5,6 +5,7 @@ import '../styles/task-fields.css';
 
 // Small parts of a task, the same on every page that shows one.
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'], TYPES = ['task', 'feature', 'bug', 'improvement'];
+export const TEST = ['not_tested', 'passed', 'failed', 'retest'], REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'], STATES = ['open', 'overdue', 'at_risk', 'on_track', 'no_date', 'done'];
 export const COLORS = ['gray', 'blue', 'green', 'yellow', 'orange', 'red', 'purple', 'pink'];
 export const taskUrl = (projectId, number) => `/projects/${projectId}/task/${number}`;
 

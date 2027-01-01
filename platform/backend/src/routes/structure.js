@@ -5,17 +5,16 @@ import { need, projectTx } from '../middleware/scope.js';
 import { STAGES } from '../services/board.js';
 import { saveColumns } from '../services/columns.js';
 import { checkDates, structural } from '../services/edits.js';
+import { RULES } from '../services/filters.js';
 import { lockLabels, MAX as MAX_LABELS, setLabels } from '../services/labels.js';
 import { audit } from '../services/logs.js';
 import { planOf, setDependencies } from '../services/plan.js';
 import { changeTasks, withPending } from '../services/requests.js';
-import { addNote, create, labelOf, listNotes, listTasks, PRIORITIES, scheduleOf, setArchived, TYPES, update } from '../services/structure.js';
+import { addNote, create, labelOf, listNotes, listTasks, PRIORITIES, REVIEW, scheduleOf, setArchived, TEST, TYPES, update } from '../services/structure.js';
 import { newsTx } from '../services/watch.js';
 import { bad, date, forbidden, id, idParam, integer, notFound, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
 
 const r = Router();
-const TEST = ['not_tested', 'passed', 'failed', 'retest'];
-const REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'];
 
 const common = { weight: number(0, 100000), sort: integer(-100000, 100000) };
 const names = { name_ar: text(200, { required: true }), name_en: text(200, { required: true }) };
@@ -133,16 +132,15 @@ r.post('/tasks/plan', need('structure.edit'), async (req, res) => {
 });
 
 const optId = v => (v === undefined ? undefined : idParam(v));
-const optEnum = (v, list, f) => (v === undefined ? undefined : oneOf(list)(v, f));
 const page = (v, d, max) => (/^\d{1,7}$/.test(v ?? '') ? Math.min(Number(v), max) : d);
 r.get('/tasks', need('task.view'), async (req, res) => {
-  const q = req.query;
+  const q = req.query, field = f => (q[f] === undefined ? undefined : RULES[f](q[f], f)), assignee = field('assignee');
   const list = await listTasks({ query }, req.scope.projectId, {
-    componentId: optId(q.component_id), groupId: optId(q.group_id), search: str(q.q, 100), code: req.scope.project.code,
-    testStatus: optEnum(q.test_status, TEST, 'test_status'), reviewStatus: optEnum(q.review_status, REVIEW, 'review_status'),
-    priority: optEnum(q.priority, PRIORITIES, 'priority'), type: optEnum(q.type, TYPES, 'type'), labelId: optId(q.label), sort: optEnum(q.sort, ['priority'], 'sort'),
-    assigneeId: q.assignee === 'none' ? 0 : q.assignee === 'me' ? req.user.id : optId(q.assignee),
-    schedule: optEnum(q.schedule, ['overdue', 'at_risk', 'on_track', 'no_date', 'done'], 'schedule'),
+    componentId: field('component_id'), groupId: optId(q.group_id), search: str(q.q, 100), code: req.scope.project.code,
+    testStatus: field('test_status'), reviewStatus: field('review_status'),
+    priority: field('priority'), type: field('type'), labelId: field('label'), sort: field('sort'),
+    assigneeId: assignee === 'none' ? 0 : assignee === 'me' ? req.user.id : assignee,
+    schedule: field('schedule'),
     archived: q.archived === '1', limit: Math.max(1, page(q.limit, 50, 200)), offset: page(q.offset, 0, 1e7),
   });
   res.json({ ...list, tasks: await withPending(req, list.tasks) });

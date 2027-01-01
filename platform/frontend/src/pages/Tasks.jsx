@@ -1,30 +1,35 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ItemForm, { itemUrl } from '../components/ItemForm.jsx';
 import LabelsForm from '../components/LabelsForm.jsx';
 import Notes from '../components/Notes.jsx';
 import { PendingMark, savedText, WaitNote } from '../components/Requests.jsx';
-import { Labels, MoreFilters, Priority, priorityOptions, TaskKey, taskUrl, TypeTag, typeOptions } from '../components/TaskBits.jsx';
+import SavedFilters, { useSavedFilters } from '../components/SavedFilters.jsx';
+import { Labels, MoreFilters, Priority, priorityOptions, REVIEW, STATES, TaskKey, taskUrl, TEST, TypeTag, typeOptions } from '../components/TaskBits.jsx';
 import { Check, Confirm, Dialog, Filter, Form, Input, Loaded, Schedule, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api, qs } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
 
-const TEST = ['not_tested', 'passed', 'failed', 'retest'];
-const REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'];
-const STATES = ['overdue', 'at_risk', 'on_track', 'no_date', 'done'];
 const FILTERS = ['q', 'component', 'assignee', 'priority'], EXTRA = ['type', 'label', 'test', 'review', 'schedule', 'archived'];
 const PAGE = 50;
 
 export default function Tasks({ p }) {
+  const { t } = useI18n(), saved = useSavedFilters(p, 'list');
+  return saved.waiting ? <p className="empty muted">{t('loading')}</p> : <List p={p} saved={saved} />;
+}
+
+function List({ p, saved }) {
   const { t, nm, day, errText } = useI18n(), { show, attempt } = useToast(), { user } = useSession();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const get = k => params.get(k) ?? '';
   // filters live in the address, so a filtered list can be bookmarked and Back works
-  const setFilter = (k, v) => setParams(q => { const n = new URLSearchParams(q); v ? n.set(k, v) : n.delete(k); if (k !== 'offset') n.delete('offset'); return n; }, { replace: k === 'q' });
+  const setFilter = (k, v) => saved.write(n => { v ? n.set(k, v) : n.delete(k); if (k !== 'offset') n.delete('offset'); }, { replace: k === 'q' });
   const offset = Number(get('offset')) || 0;
   const [search, setSearch] = useState(get('q'));
-  useEffect(() => { if (search === get('q')) return; const id = setTimeout(() => setFilter('q', search), 300); return () => clearTimeout(id); }, [search]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const typed = useRef(get('q'));                         // what this field wrote; anything else in the address comes from a saved filter or from Back
+  useEffect(() => { if (get('q') !== typed.current) { typed.current = get('q'); setSearch(get('q')); } }, [get('q')]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (search === get('q')) return; const id = setTimeout(() => { typed.current = search; setFilter('q', search); }, 300); return () => clearTimeout(id); }, [search]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const list = useLoad(() => api.get(p.url + '/tasks' + qs({ component_id: get('component'), test_status: get('test'), review_status: get('review'), assignee: get('assignee'), schedule: get('schedule'), priority: get('priority'), type: get('type'), label: get('label'), sort: get('sort'), q: get('q'), archived: get('archived'), limit: PAGE, offset })), [p.url, params.toString()]);
   const [form, setForm] = useState(null), [notes, setNotes] = useState(null), [ask, setAsk] = useState(null);
@@ -48,13 +53,13 @@ export default function Tasks({ p }) {
   };
   const act = async (task, action) => { if (await attempt(() => api.post(itemUrl(p, 'task', task.id) + '/' + action))) await changed(); else setAsk(null); };
 
-  const clear = () => { setSearch(''); setParams(q => { const n = new URLSearchParams(q); [...FILTERS, ...EXTRA, 'offset'].forEach(k => n.delete(k)); return n; }); };
   return (
     <>
       <div className="toolbar fields">
+        <SavedFilters of={saved} />
         <input type="search" aria-label={t('search')} placeholder={t('search')} value={search} onChange={e => setSearch(e.target.value)} />
         <Filter label={p.level('component')} value={get('component')} onChange={v => setFilter('component', v)} options={components} />
-        <Filter label={t('assignee')} value={get('assignee')} onChange={v => setFilter('assignee', v)} options={[['me', t('mine')], ['none', t('unassigned')], ...people]} />
+        <Filter label={t('assignee')} value={get('assignee')} onChange={v => setFilter('assignee', v)} options={[['me', t('mine')], ['none', t('unassigned')], ...saved.choices('assignee', people)]} />
         <Filter label={t('priority')} value={get('priority')} onChange={v => setFilter('priority', v)} options={priorityOptions(t)} />
         <MoreFilters active={EXTRA.filter(get).length} end={edit && <span className="row push"><button className="btn" onClick={() => setLabelling(true)}>{t('manage_labels')}</button><button className="btn primary" disabled={!components.length} onClick={() => setForm({ component_id: Number(get('component')) || components[0][0] })}>{t('add_to', { name: p.level('task') })}</button></span>}>
           <Filter label={t('type')} value={get('type')} onChange={v => setFilter('type', v)} options={typeOptions(t)} />
@@ -68,7 +73,7 @@ export default function Tasks({ p }) {
       <WaitNote p={p} />
       <div className="row between list-head">
         <select aria-label={t('order_by')} value={get('sort')} onChange={e => setFilter('sort', e.target.value)}><option value="">{t('order_structure')}</option><option value="priority">{t('order_priority')}</option></select>
-        {[...FILTERS, ...EXTRA].some(get) && <button className="link" onClick={clear}>{t('clear_filters')}</button>}
+        {[...FILTERS, ...EXTRA].some(get) && <button className="link" onClick={() => { setSearch(''); saved.clear(); }}>{t('clear_filters')}</button>}
       </div>
       <Loaded state={list}>{({ total, tasks }) => (tasks.length ? (
         <>

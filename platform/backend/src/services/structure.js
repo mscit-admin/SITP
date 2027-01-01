@@ -116,6 +116,8 @@ const TASK_FROM = `FROM tasks t
   JOIN groups g ON g.project_id = c.project_id AND g.id = c.group_id`;
 
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'], TYPES = ['task', 'feature', 'bug', 'improvement'];
+export const TEST = ['not_tested', 'passed', 'failed', 'retest'], REVIEW = ['not_reviewed', 'in_review', 'changes_requested', 'approved'];
+export const SCHEDULE = ['open', 'overdue', 'at_risk', 'on_track', 'no_date', 'done'];     // open: everything but done
 // "ERP-125", "erp-125" or "125", also in Arabic digits → 125; null: not a number of this project
 export function numberIn(search, code) {
   const [, prefix, n] = /^(?:(.+)-)?(\d{1,9})$/.exec(search.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)) ?? [];
@@ -137,7 +139,7 @@ export async function listTasks(db, projectId, { number, componentId, groupId, s
   if (assigneeId) add('t.assignee_id = ?', assigneeId);
   if (assigneeId === 0) where.push('t.assignee_id IS NULL');
   // the state is computed in one place (services/schedule.js), so it is a filter on ids here
-  if (schedule) add('t.id = ANY(?)', (await liveTasks(db, [projectId])).filter(t => taskSchedule(t, cal, day).state === schedule).map(t => t.id));
+  if (schedule) add('t.id = ANY(?)', (await liveTasks(db, [projectId])).filter(t => { const { state } = taskSchedule(t, cal, day); return schedule === 'open' ? state !== 'done' : state === schedule; }).map(t => t.id));
   if (search) add(`(t.title_ar ILIKE ? OR t.title_en ILIKE ? OR t.number = ${numberIn(search, code) ?? 0})`, '%' + search.replace(/[\\%_]/g, '\\$&') + '%');   // numbers start at 1
   if (!archived) where.push('t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL');
   const cond = where.join(' AND ');
