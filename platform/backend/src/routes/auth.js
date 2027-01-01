@@ -4,6 +4,7 @@ import { config } from '../config.js';
 import { query, tx } from '../db/pool.js';
 import { createSession, endOneSession, endSession, endSessions, liveSessions, requireAuth, requirePartial, requireSession, revokeSessions, showSession } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/common.js';
+import { projectsWith } from '../services/access.js';
 import { decrypt, encrypt, recoveryCodes, recoveryHash } from '../services/crypto.js';
 import { clearFailures, isPaused, pausedError, registerFailure, serialize } from '../services/lockout.js';
 import { logAuth, logger } from '../services/logs.js';
@@ -163,7 +164,7 @@ r.get('/me', async (req, res) => {
   // password step only: nothing about the account beyond what the 2FA screen needs
   if (req.session.mfa_stage) return res.json({ stage: req.session.mfa_stage, forgot: byEmail, user: { username: req.user.username, language: req.user.language } });
   const left = (await query('SELECT count(*)::int AS n FROM user_recovery_codes WHERE user_id=$1 AND used_at IS NULL', [req.user.id])).rows[0].n, p = await policy();
-  res.json({ stage: 'done', forgot: byEmail, user: { ...req.user, recovery_codes_left: left, mfa_required: mfaRequired(p, req.user),
+  res.json({ stage: 'done', forgot: byEmail, user: { ...req.user, dashboard: (await projectsWith(req.user, 'task.view')).length > 0, recovery_codes_left: left, mfa_required: mfaRequired(p, req.user),
     password_min: passwordMin(p, req.user.is_system_admin) } });
 });
 

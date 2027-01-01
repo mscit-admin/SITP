@@ -12,13 +12,15 @@ export async function reportOf(db, project) {
     component_ar: t.component_ar, component_en: t.component_en, type: t.type, priority: t.priority, labels: t.labels.map(l => l.name), assignee_id: t.assignee_id, assignee: t.assignee_name, percent: t.percent, weight: t.weight,
     planned_start: t.planned_start, planned_due: t.planned_due, actual_start: t.actual_start, actual_done: t.actual_done, effort_hours: t.effort_hours, test_status: t.test_status, review_status: t.review_status,
     depends_on: t.depends_on.map(d => numbers.get(d.id)).filter(Boolean), notes: t.notes, schedule: t.schedule }));
-  const people = [...Map.groupBy(rows, t => t.assignee_id)].map(([id, list]) => {
-    const n = s => list.filter(t => t.schedule.state === s).length, open = list.filter(t => t.percent < 100);
-    return { id, name: list[0].assignee, tasks: list.length, done: list.length - open.length, open: open.length, overdue: n('overdue'), at_risk: n('at_risk'),
-      hours_left: open.some(t => t.effort_hours !== null) ? round(open.reduce((a, t) => a + (t.effort_hours ?? 0) * (1 - t.percent / 100), 0)) : null };
-  }).sort((a, b) => (a.id === null) - (b.id === null) || b.open - a.open || (a.name ?? '').localeCompare(b.name ?? ''));
-  return { schedule, tree, people, tasks: rows, test_counts: await statusCounts(db, project.id) };
+  return { schedule, tree, people: peopleOf(rows), tasks: rows, test_counts: await statusCounts(db, project.id) };
 }
+
+// tasks: [{ assignee_id, assignee, percent, effort_hours, schedule }] → one row for each assignee, the most open tasks first, those without one last
+export const peopleOf = tasks => [...Map.groupBy(tasks, t => t.assignee_id)].map(([id, list]) => {
+  const n = s => list.filter(t => t.schedule.state === s).length, open = list.filter(t => t.percent < 100);
+  return { id, name: list[0].assignee, tasks: list.length, done: list.length - open.length, open: open.length, overdue: n('overdue'), at_risk: n('at_risk'),
+    hours_left: open.some(t => t.effort_hours !== null) ? round(open.reduce((a, t) => a + (t.effort_hours ?? 0) * (1 - t.percent / 100), 0)) : null };
+}).sort((a, b) => (a.id === null) - (b.id === null) || b.open - a.open || (a.name ?? '').localeCompare(b.name ?? ''));
 
 export const CHOICES = { none: () => false, late: t => ['overdue', 'at_risk'].includes(t.schedule.state), open: t => t.percent < 100, all: () => true };
 

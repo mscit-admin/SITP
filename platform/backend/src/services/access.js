@@ -1,5 +1,6 @@
 // Who may do what inside a project. This file and middleware/scope.js are the only places that decide access.
 // Administrators change the cells of DEFAULTS (settings key `permissions`, routes/permissions.js); the rest is fixed.
+import { query } from '../db/pool.js';
 import { getSettings } from './settings.js';
 
 export const ROLES = ['manager', 'member', 'observer', 'client'];
@@ -39,3 +40,8 @@ export async function rolesWith(permission) {
   for (const r of ROLES) if ((await permissionsOf(r)).includes(permission)) out.push(r);
   return out;
 }
+
+// The projects in which a person has a permission now, each with their role; what has been archived is left out.
+export const projectsWith = async (user, permission) => (await query(`SELECT p.*, CASE WHEN $2 THEN 'admin' ELSE m.role END AS role FROM projects p
+  LEFT JOIN project_members m ON m.project_id = p.id AND m.user_id = $1
+  WHERE p.status <> 'archived' AND ($2 OR m.role = ANY($3)) ORDER BY p.created_at DESC, p.id DESC`, [user.id, user.is_system_admin, await rolesWith(permission)])).rows;

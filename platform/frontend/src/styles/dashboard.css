@@ -1,0 +1,19 @@
+/* The dashboard: all projects of a person. Logical properties only. */
+.figures.dash-figures { margin-block-end: .6rem; } .dash-figures .row { gap: .2rem .7rem; }
+.toolbar.dash-tools { margin-block: 1.4rem .4rem; } .toolbar.dash-tools h2 { flex: 1; margin: 0; } .two-col.dash-more { margin-block-start: 1.4rem; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); }
+.dash th { padding: 0; } .dash th button { inline-size: 100%; background: none; border: 0; padding: .55rem .8rem; cursor: pointer; text-align: start; } .dash th button:hover, .dash th[aria-sort] { color: var(--text); } .dash th button span { display: inline-block; inline-size: 1em; text-align: center; } .dash th button:focus-visible { outline-offset: -2px; }
+.dash-name { min-inline-size: 14rem; } .dash-name strong { font-weight: 600; } .dash-name .row { margin-block-start: .15rem; } .dash-progress { min-inline-size: 11rem; }
+.dash-bar { position: relative; margin-block: .45rem .2rem; } .dash-bar .bar { block-size: 6px; min-inline-size: 0; }
+/* where the plan is today: a line across the bar, its number stands below */
+.dash-bar > i { position: absolute; inset-block: -4px; inline-size: 2px; margin-inline-start: -1px; background: var(--text); box-shadow: 0 0 0 1px #fff; }
+.row.dash-stone { flex-wrap: nowrap; } .dash-stone > :first-child { min-inline-size: 0; overflow-wrap: anywhere; } .dash-stone > :last-child { flex: none; }
+.dash-people th, .dash-people td { padding-inline: .5rem; } .dash-people th { white-space: normal; } .dash-people td:first-child { overflow-wrap: anywhere; }
+/* on a phone each project stands as a block */
+@media (max-width: 700px) {
+  .toolbar.dash-tools h2 { flex: 1 0 100%; } .toolbar.dash-tools select { flex: 1 0 100%; max-inline-size: none; }
+  .figures.dash-figures { grid-template-columns: 1fr 1fr; } .dash-at { display: none; }
+  .dash thead { display: none; } .dash, .dash tbody, .dash tr { display: block; } .dash tr { border: 1px solid var(--line); border-radius: var(--radius); padding: .7rem .9rem; } .dash tr + tr { margin-block-start: .7rem; }
+  .dash td, .dash tbody tr + tr td { display: flex; justify-content: space-between; gap: 1rem; padding: .2rem 0; border: 0; text-align: end; } .dash tbody tr:hover > td { background: none; }
+  .dash td[data-label]::before { content: attr(data-label); color: var(--muted); text-align: start; flex: none; }
+  .dash td.dash-name { display: block; text-align: start; margin-block-end: .3rem; } .dash td.dash-progress::before { display: none; } .dash-progress > div { flex: 1; }
+}

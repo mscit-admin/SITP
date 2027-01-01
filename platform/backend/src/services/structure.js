@@ -137,7 +137,7 @@ export async function listTasks(db, projectId, { number, componentId, groupId, s
   if (assigneeId) add('t.assignee_id = ?', assigneeId);
   if (assigneeId === 0) where.push('t.assignee_id IS NULL');
   // the state is computed in one place (services/schedule.js), so it is a filter on ids here
-  if (schedule) add('t.id = ANY(?)', (await openTasks(db, projectId)).filter(t => taskSchedule(t, cal, day).state === schedule).map(t => t.id));
+  if (schedule) add('t.id = ANY(?)', (await liveTasks(db, [projectId])).filter(t => taskSchedule(t, cal, day).state === schedule).map(t => t.id));
   if (search) add(`(t.title_ar ILIKE ? OR t.title_en ILIKE ? OR t.number = ${numberIn(search, code) ?? 0})`, '%' + search.replace(/[\\%_]/g, '\\$&') + '%');   // numbers start at 1
   if (!archived) where.push('t.archived_at IS NULL AND c.archived_at IS NULL AND g.archived_at IS NULL');
   const cond = where.join(' AND ');
@@ -154,24 +154,33 @@ export async function listTasks(db, projectId, { number, componentId, groupId, s
     LIMIT $${p.length + 1} OFFSET $${p.length + 2}`, [...p, limit, offset, ...(sort === 'priority' ? [PRIORITIES] : [])])).rows;
   return { total, tasks: rows.map(t => ({ ...t, schedule: taskSchedule(t, cal, day) })) };
 }
-const openTasks = async (db, projectId) => (await db.query(`SELECT t.id, t.component_id, t.weight, t.percent, t.planned_start, t.planned_due,
-    t.actual_start, t.actual_done, t.assignee_id, t.effort_hours, t.title_ar, t.title_en ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows;
+const liveTasks = async (db, projectIds) => (await db.query(`SELECT t.id, t.project_id, t.component_id, t.weight, t.percent, t.planned_start, t.planned_due,
+    t.actual_start, t.actual_done, t.assignee_id, t.effort_hours, t.title_ar, t.title_en ${LIVE_TASKS} AND t.project_id = ANY($1)`, [projectIds])).rows;
 
 // ---- time ----
+// Several projects with the same few statements as one. → Map(projectId → { tree, counts, milestones, states: [{ t, s }], … as
+// projectSchedule() }). curve: false leaves out the points of the curve, which are most of the work.
+export async function schedulesOf(db, projects, { curve = true } = {}) {
+  const ids = projects.map(p => p.id), cal = await loadCalendar(db), day = today(), all = await trees(db, ids);
+  const by = async sql => { const m = Map.groupBy((await db.query(sql, [ids])).rows, r => r.project_id); return id => m.get(id) ?? []; };
+  const tasksBy = Map.groupBy(await liveTasks(db, ids), t => t.project_id);
+  const snapshots = await by('SELECT project_id, day, pct FROM project_snapshots WHERE project_id = ANY($1) ORDER BY day');
+  const milestones = await by('SELECT project_id, id, name_ar, name_en, due_date, done_date FROM milestones WHERE project_id = ANY($1) AND archived_at IS NULL ORDER BY due_date, id');
+  return new Map(projects.map(project => {
+    const tree = all.get(project.id), tasks = tasksBy.get(project.id) ?? [], states = tasks.map(t => ({ t, s: taskSchedule(t, cal, day) })), counts = {};
+    for (const { s } of states) counts[s.state] = (counts[s.state] ?? 0) + 1;
+    return [project.id, { ...projectSchedule({ project, tree, tasks, snapshots: snapshots(project.id).map(({ project_id, ...s }) => s), cal, day, curve }), tree, states, counts,
+      milestones: milestones(project.id).map(({ project_id, ...m }) => ({ ...m, schedule: milestoneSchedule(m, cal, day) })) }];
+  }));
+}
+
 export async function scheduleOf(db, project) {
-  const id = project.id, cal = await loadCalendar(db), day = today();
-  const tree = (await trees(db, [id])).get(id), tasks = await openTasks(db, id);
-  const snapshots = (await db.query('SELECT day, pct FROM project_snapshots WHERE project_id = $1 ORDER BY day', [id])).rows;
-  const milestones = (await db.query('SELECT id, name_ar, name_en, due_date, done_date FROM milestones WHERE project_id = $1 AND archived_at IS NULL ORDER BY due_date, id', [id])).rows;
-  const names = new Map((await db.query('SELECT u.id, u.full_name FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1', [id])).rows.map(u => [u.id, u.full_name]));
-  const states = tasks.map(t => ({ t, s: taskSchedule(t, cal, day) }));
-  const counts = {};
-  for (const { s } of states) counts[s.state] = (counts[s.state] ?? 0) + 1;
+  const { tree, states, milestones, ...schedule } = (await schedulesOf(db, [project])).get(project.id);
+  const names = new Map((await db.query('SELECT u.id, u.full_name FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1', [project.id])).rows.map(u => [u.id, u.full_name]));
   const attention = states.filter(x => ['overdue', 'at_risk'].includes(x.s.state))
     .sort((a, b) => b.s.late - a.s.late || (a.t.planned_due < b.t.planned_due ? -1 : 1)).slice(0, 8)
     .map(({ t, s }) => ({ id: t.id, component_id: t.component_id, title_ar: t.title_ar, title_en: t.title_en, percent: t.percent, planned_due: t.planned_due, assignee_name: names.get(t.assignee_id) ?? null, schedule: s }));
-  return { ...projectSchedule({ project, tree, tasks, snapshots, cal, day }), counts, attention, effort: effortOf(tasks),
-    milestones: milestones.map(m => ({ ...m, schedule: milestoneSchedule(m, cal, day) })) };
+  return { ...schedule, attention, effort: effortOf(states.map(x => x.t)), milestones };
 }
 
 // Estimated hours: all, and what is left of them. missing: open tasks without an estimate, which neither figure covers.

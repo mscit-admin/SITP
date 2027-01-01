@@ -111,7 +111,7 @@ export default function Shell({ children }) {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, []);
-  const main = useMemo(() => [{ to: '/projects', label: t('projects'), icon: 'projects', end: true }, { to: '/my-tasks', label: t('my_tasks'), icon: 'tasks' }], [t]);
+  const main = useMemo(() => [...(user.dashboard ? [{ to: '/dashboard', label: t('dashboard'), icon: 'dashboard' }] : []), { to: '/projects', label: t('projects'), icon: 'projects', end: true }, { to: '/my-tasks', label: t('my_tasks'), icon: 'tasks' }], [t, user.dashboard]);
   const items = place?.groups.flatMap(g => g.items) ?? [];
   const here = items.filter(i => (i.end ? pathname === i.to : pathname === i.to || pathname.startsWith(i.to + '/'))).sort((a, b) => b.to.length - a.to.length)[0];
   const task = place?.find && /\/task\/(\d+)$/.exec(pathname)?.[1];
