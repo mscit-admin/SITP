@@ -12,6 +12,7 @@ import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
 import Project from './pages/Project.jsx';
 import Projects from './pages/Projects.jsx';
+import Search from './pages/Search.jsx';
 import SetPassword from './pages/SetPassword.jsx';
 import SignIn from './pages/SignIn.jsx';
 
@@ -38,6 +39,7 @@ export default function App() {
           {s.user.is_system_admin && <Route path="/admin/*" element={<Admin />} />}
           {['users', 'audit', 'calendar'].map(p => <Route key={p} path={'/' + p} element={<Navigate to={'/admin/' + p} replace />} />)}
           <Route path="/chat/*" element={<Chat />} />
+          <Route path="/search" element={<Search />} />
           <Route path="/my-tasks" element={<MyTasks />} />
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/profile" element={<Profile />} />

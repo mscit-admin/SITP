@@ -14,6 +14,7 @@ import * as adminSystem from './admin/system.js';
 import * as adminUsers from './admin/users.js';
 import { messages as base } from './messages.js';
 import * as talkChat from './talk/chat.js';
+import * as talkSearch from './talk/search.js';
 import * as talkWatch from './talk/watch.js';
 import * as taskApprovals from './task/approvals.js';
 import * as taskCritical from './task/critical.js';
@@ -24,7 +25,7 @@ import * as taskFields from './task/fields.js';
 import * as taskFilters from './task/filters.js';
 import * as taskFiles from './task/files.js';
 
-const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, taskDashboard, talkChat, talkWatch, taskCritical, adminImport, adminOffsite, taskApprovals, taskFilters];
+const parts = [adminShell, adminUsers, adminBranding, adminAudit, adminSecurity, adminSystem, adminChat, adminEmail, adminForgot, adminBackups, taskFields, taskDetail, taskFiles, taskReport, taskDashboard, talkChat, talkWatch, taskCritical, adminImport, adminOffsite, taskApprovals, taskFilters, talkSearch];
 const messages = { ar: Object.assign({}, base.ar, ...parts.map(p => p.ar)), en: Object.assign({}, base.en, ...parts.map(p => p.en)) };
 
 export const builtIn = (lang, key = 'app') => messages[lang][key];        // before the changes of the branding page
@@ -44,7 +45,7 @@ export function I18nProvider({ children }) {
 
   const value = useMemo(() => {
     const dict = { ...messages[lang], app }, locale = lang === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB';
-    const t = (key, vars) => Object.entries(vars ?? {}).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, String(v)), dict[key] ?? key);
+    const t = (key, vars) => Object.entries(vars ?? {}).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, () => String(v)), dict[key] ?? key);
     const field = f => dict['field_' + f] ?? dict[f] ?? f;
     return {
       lang, t, field,

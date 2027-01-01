@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
 import '../styles/attachments.css';
+import { useArrival } from './Found.jsx';
 import { itemUrl } from './ItemForm.jsx';
 import { Bar, Confirm, Dialog, Loaded, useLoad, useToast } from './ui.jsx';
 
@@ -91,7 +92,7 @@ export default function Attachments(props) {
 function Files({ p, task, canAdd }) {
   const { t, time, errText } = useI18n(), { show, attempt } = useToast(), { user } = useSession(), head = useId();
   const url = itemUrl(p, 'task', task.id) + '/attachments', fileUrl = id => `${p.url}/attachments/${id}`;
-  const state = useLoad(() => api.get(url), [url]);
+  const state = useLoad(() => api.get(url), [url]), asked = useArrival('file', !!state.data);
   const [open, setOpen] = useState(null), [ask, setAsk] = useState(null), [over, setOver] = useState(false);
   const input = useRef(null);
   // the queue is changed in place by the sending; `redraw` shows it
@@ -206,7 +207,7 @@ function Files({ p, task, canAdd }) {
           {left.map(f => <li key={f.id}><Kind name={f.name} />
             <div className="file-text"><span className="file-name"><bdi>{f.name}</bdi></span><small className="muted"><span className="warn-text">{t('file_unfinished')}</span> · {size(f.size)} · {time(f.created_at)}<br />{t('file_unfinished_note')}</small></div>
             <span className="row"><button type="button" className="btn small" {...named('remove', f.name)} onClick={async () => { await attempt(() => api.del(fileUrl(f.id)), t('file_deleted')); await state.reload(); }}>{t('remove')}</button></span></li>)}
-          {files.map(f => <li key={f.id}>
+          {files.map(f => <li key={f.id} data-file={f.id} className={f.id === asked ? 'arrived' : undefined}>
             {f.image ? <button type="button" className="file-open" aria-label={t('file_open', { name: f.name })} onClick={() => setOpen(f)}>{f.size <= THUMB_MAX ? <Thumb src={`/api${fileUrl(f.id)}?inline=1`} name={f.name} /> : <Kind name={f.name} />}</button> : <Kind name={f.name} />}
             <div className="file-text"><span className="file-name"><bdi>{f.name}</bdi></span><small className="muted">{size(f.size)} · <bdi>{f.by_name}</bdi> · {time(f.ready_at)}</small></div>
             <span className="row"><a className="btn small" href={'/api' + fileUrl(f.id)} download={f.name} {...named('file_download', f.name)}>{t('file_download')}</a>
