@@ -5,12 +5,13 @@ import { getSettings } from './settings.js';
 
 export const ROLES = ['manager', 'member', 'observer', 'client'];
 const VIEW = ['project.view', 'task.view'];
-const CHANGEABLE = ['task.progress', 'task.progress.any', 'task.approve', 'structure.edit', 'time.set', 'members.manage', 'project.manage', 'report.export', 'audit.view', 'chat.use', 'chat.post', 'channels.manage'];
+const CHANGEABLE = ['task.progress', 'task.progress.any', 'task.approve', 'structure.edit', 'time.set', 'members.manage', 'members.invite', 'project.manage', 'report.export', 'audit.view', 'chat.use', 'chat.post', 'channels.manage'];
 // managers.appoint: only system administrators appoint or remove managers (routes/members.js).
 export const PERMISSIONS = [...VIEW, ...CHANGEABLE, 'managers.appoint'];
 
 const PROJECT_PERMS = {
-  manager: [...VIEW, ...CHANGEABLE],
+  // an invitation makes an account on the platform, so administrators decide whether managers may do that
+  manager: [...VIEW, ...CHANGEABLE.filter(p => p !== 'members.invite')],
   member: [...VIEW, 'task.progress', 'chat.use', 'chat.post'],   // progress of the tasks assigned to them; notes on every task
   observer: [...VIEW, 'report.export', 'chat.use', 'chat.post'],
   client: ['project.view'],           // overall progress per group only: no components, tasks, notes or members
@@ -19,7 +20,7 @@ const PROJECT_PERMS = {
 const MAY_CHANGE = { manager: CHANGEABLE, member: CHANGEABLE, observer: ['report.export', 'audit.view', 'chat.use', 'chat.post'], client: [] };
 // Without the second one the first is half a right (approving only one's own tasks) or a way around it (assigning
 // any task to oneself in order to change its progress).
-export const NEEDS = { 'task.progress.any': 'task.progress', 'task.approve': 'task.progress.any', 'structure.edit': 'task.progress.any', 'chat.post': 'chat.use', 'channels.manage': 'chat.use' };
+export const NEEDS = { 'task.progress.any': 'task.progress', 'task.approve': 'task.progress.any', 'structure.edit': 'task.progress.any', 'chat.post': 'chat.use', 'channels.manage': 'chat.use', 'members.invite': 'members.manage' };
 
 export const cell = (role, perm) => `${role}:${perm}`;
 export const byDefault = (role, perm) => PROJECT_PERMS[role].includes(perm);

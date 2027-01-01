@@ -9,8 +9,9 @@ import { clearFailures } from '../services/lockout.js';
 import { audit, diff } from '../services/logs.js';
 import { assertCanSend, dropLinks, sendLink } from '../services/passwordlinks.js';
 import { hashPassword } from '../services/passwords.js';
-import { HttpError, bad, bool, conflict, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
-import { addMember, removeMember, role, setRole } from './members.js';
+import { HttpError, bad, bool, conflict, id, idParam, notFound, oneOf, parse, text } from '../utils/http.js';
+import { accountOf, inviteNew } from '../services/invitations.js';
+import { addMember, address, enrol, removeMember, role, setRole } from './members.js';
 
 const users = Router();
 users.use(requireAdmin);
@@ -84,8 +85,37 @@ users.post('/', async (req, res) => {
     return row;
   });
   if (!mail) return res.status(201).json({ user, temporary_password: password });
-  const error = await sendLink(user, mail);
+  const error = await sendLink(user, mail, { by: req.user.full_name });
   res.status(201).json({ user, link_sent: !error, link_error: error?.code ?? null });
+});
+
+// An invitation by name and email, with a role in each of the chosen projects. Someone who has an account is only added to them.
+const places = (v, f) => {
+  if (!Array.isArray(v) || v.length > 20) throw bad('invalid_field', { field: f });
+  const list = v.map(x => parse(x, { project_id: id, role }, { required: ['project_id', 'role'] })).sort((a, b) => a.project_id - b.project_id);
+  if (new Set(list.map(x => x.project_id)).size !== list.length) throw bad('invalid_field', { field: f });
+  return list;
+};
+users.post('/invite', authLimiter, async (req, res) => {
+  const { projects = [], ...f } = parse(req.body, { full_name: SPEC.full_name, email: address, language: SPEC.language, is_system_admin: bool, projects: places }, { required: ['full_name', 'email'] });
+  const there = await accountOf(f.email), open = new Set((await query(`SELECT id FROM projects WHERE id = ANY($1) AND status <> 'archived'`, [projects.map(p => p.project_id)])).rows.map(p => p.id));
+  if (projects.some(p => !open.has(p.project_id))) throw notFound('project_not_found');
+  const at = projectId => Object.create(req, { scope: { value: { projectId, role: 'admin', can: () => true } } });      // requireAdmin: every permission
+  if (there) {
+    if (!there.is_active) throw conflict('user_disabled');
+    if (f.is_system_admin || !projects.length) throw conflict('email_taken');
+    const had = new Set((await query('SELECT project_id FROM project_members WHERE user_id = $1', [there.id])).rows.map(m => m.project_id)), fresh = projects.filter(p => !had.has(p.project_id));
+    if (!fresh.length) throw conflict('already_member');
+    for (const p of fresh) await addMember(at(p.project_id), there.id, p.role);
+    return res.status(201).json({ added: true, user: { id: there.id, full_name: there.full_name, username: there.username } });
+  }
+  res.status(201).json(await inviteNew(req, { language: req.user.language, ...f }, async (db, userId) => {
+    for (const p of projects) {
+      const { status } = (await db.query('SELECT status FROM projects WHERE id = $1 FOR SHARE', [p.project_id])).rows[0];
+      if (status === 'archived') throw conflict('project_archived');
+      await enrol(db, at(p.project_id), userId, p.role);
+    }
+  }));
 });
 
 // A link to choose a password, by email: the invitation again, or a new password. The current one works until then.
@@ -94,7 +124,7 @@ users.post('/:id/send-link', authLimiter, async (req, res) => {
   if (userId === req.user.id) throw bad('use_profile');
   const user = (await query(`SELECT ${PUBLIC} FROM users WHERE id = $1`, [userId])).rows[0];
   if (!user) throw notFound('user_not_found');
-  const error = await sendLink(user, await assertCanSend(user));
+  const error = await sendLink(user, await assertCanSend(user), { by: req.user.full_name });
   if (error) throw new HttpError(422, error.code, { reply: error.reply });
   await tx(db => audit(db, req, { action: 'send_link', entity: 'user', entityId: userId, label: user.username }));
   res.json({ ok: true });

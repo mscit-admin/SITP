@@ -20,11 +20,13 @@ export async function assertCanSend(user) {
   return s;
 }
 // → null, or why it was not sent. The link before it stops working either way.
-export async function sendLink(user, s, asked = false) {
+// by: the name of who invites. An invitation says to which projects, with which role.
+export async function sendLink(user, s, { asked = false, by = null } = {}) {
   const kind = !user.last_login_at ? 'invite' : asked ? 'forgot' : 'password', token = randomToken(), until = new Date(Date.now() + HOURS[kind] * 3600_000);
   await query(`INSERT INTO password_links(token_hash, user_id, expires_at, asked) VALUES ($1,$2,$3,$4)
     ON CONFLICT (user_id) DO UPDATE SET token_hash = EXCLUDED.token_hash, expires_at = EXCLUDED.expires_at, asked = EXCLUDED.asked`, [sha256(token), user.id, until, asked]);
-  const error = await send(kind, user, linkMail({ lang: user.language, brand: await publicBranding(), base: s.base_url }, user, kind, token, until), s);
+  const to = kind !== 'invite' ? [] : (await query(`SELECT p.name_ar, p.name_en, m.role FROM project_members m JOIN projects p ON p.id = m.project_id WHERE m.user_id = $1 AND p.status <> 'archived' ORDER BY m.added_at, p.id LIMIT 10`, [user.id])).rows;
+  const error = await send(kind, user, linkMail({ lang: user.language, brand: await publicBranding(), base: s.base_url }, user, kind, token, until, { by, to }), s);
   if (error) await query('DELETE FROM password_links WHERE token_hash = $1', [sha256(token)]);     // not one sent meanwhile
   return error;
 }
@@ -49,7 +51,7 @@ async function sendForgotten(u) {
   const free = (await query(`UPDATE users SET forgot_sent = ARRAY(SELECT x FROM unnest(forgot_sent) x WHERE x > now() - interval '24 hours') || now()
     WHERE id = $1 AND (SELECT count(*) < $2 AND coalesce(max(x) < now() - interval '5 minutes', true) FROM unnest(forgot_sent) x WHERE x > now() - interval '24 hours')`,
   [u.id, FORGOT_DAY])).rowCount;
-  return free ? (await sendLink(u, s, true))?.code ?? null : 'forgot_too_often';
+  return free ? (await sendLink(u, s, { asked: true }))?.code ?? null : 'forgot_too_often';
 }
 export const dropLinks = (db, userId) => db.query('DELETE FROM password_links WHERE user_id = $1', [userId]);
 

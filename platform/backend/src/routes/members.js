@@ -3,6 +3,7 @@
 // addMember, setRole and removeMember also serve the user's page (routes/users.js): they need req.scope and nothing else.
 import { Router } from 'express';
 import { query } from '../db/pool.js';
+import { authLimiter } from '../middleware/common.js';
 import { need, projectTx } from '../middleware/scope.js';
 import { permissionsOf, ROLES } from '../services/access.js';
 import { audit } from '../services/logs.js';
@@ -10,9 +11,14 @@ import { FOUND, search, SHOWN } from '../services/people.js';
 import { leaveProject } from '../services/groups.js';
 import { unassign } from '../services/structure.js';
 import { newsTx } from '../services/watch.js';
-import { forbidden, id, idParam, notFound, oneOf, parse, str } from '../utils/http.js';
+import { accountOf, inviteAgain, inviteNew } from '../services/invitations.js';
+import { signal } from '../services/live.js';
+import { isAddress } from '../services/mailer.js';
+import { bad, conflict, forbidden, id, idParam, notFound, oneOf, parse, str, text } from '../utils/http.js';
 
 const r = Router();
+// an address an email can go to, for invitations
+export const address = (v, f) => { const a = text(200, { required: true })(v, f); if (!isAddress(a)) throw bad('invalid_email'); return a; };
 // Nobody gives, changes or takes away a role that may do more than they may themselves, nor touches their own membership:
 // whoever holds members.manage cannot gain rights through it, however the permissions are set.
 export async function mayHandle(req, userId, ...roles) {
@@ -22,8 +28,10 @@ export async function mayHandle(req, userId, ...roles) {
   for (const role of roles) if (!(await permissionsOf(role)).every(req.scope.can)) throw forbidden({ reason: 'role_above_own' });
 }
 
+// waiting: has never signed in. roles: what each role may do now, for the forms of those who give them.
 r.get('/', need('task.view'), async (req, res) => {
-  res.json({ members: (await query(`SELECT u.id AS user_id, u.username, u.full_name, u.is_active, m.role, m.added_at
+  const manage = req.scope.can('members.manage');
+  res.json({ ...(manage ? { roles: Object.fromEntries(await Promise.all(ROLES.map(async x => [x, await permissionsOf(x)]))) } : {}), members: (await query(`SELECT u.id AS user_id, u.username, u.full_name, u.is_active, m.role, m.added_at${manage ? ', u.last_login_at IS NULL AS waiting' : ''}
     FROM project_members m JOIN users u ON u.id = m.user_id WHERE m.project_id = $1
     ORDER BY array_position(ARRAY['manager','member','observer','client'], m.role), u.full_name`, [req.scope.projectId])).rows });
 });
@@ -49,13 +57,17 @@ const record = (db, req, action, userId, label, change) =>
 
 export async function addMember(req, userId, role) {
   await mayHandle(req, userId, role);
-  await projectTx(req, db => enrol(db, req, userId, role));
+  const tell = userId !== req.user.id;
+  await projectTx(req, db => enrol(db, req, userId, role, tell ? () => db.query(`INSERT INTO notifications(user_id, project_id, kind, entity_id, actor_id) VALUES ($1,$2,'project_added',$2,$3)`, [userId, req.scope.projectId, req.user.id]) : undefined));
+  if (tell) signal([userId], 'notifications');
 }
 // The change itself, for a caller that has asked mayHandle and is inside projectTx (routes/userimport.js).
-export async function enrol(db, req, userId, role) {
+// more(): in between, because audit() comes last
+export async function enrol(db, req, userId, role, more) {
   const u = (await db.query('SELECT id, username FROM users WHERE id = $1 AND is_active', [userId])).rows[0];
   if (!u) throw notFound('user_not_found');
   await db.query('INSERT INTO project_members(project_id, user_id, role) VALUES ($1,$2,$3)', [req.scope.projectId, u.id, role]);
+  await more?.();
   await record(db, req, 'create', u.id, u.username, { after: { role } });
 }
 // Tasks without an assignee now: the followers of the open ones hear of it, the person who leaves does not.
@@ -86,6 +98,25 @@ r.post('/', need('members.manage'), async (req, res) => {
   const b = parse(req.body, { user_id: id, role }, { required: ['user_id', 'role'] });
   await addMember(req, b.user_id, b.role);
   res.status(201).json({ ok: true });
+});
+// By name and email. Someone who has an account is added; anyone else gets one, and a link (services/invitations.js).
+r.post('/invite', authLimiter, need('members.invite'), async (req, res) => {
+  const { role: as, ...f } = parse(req.body, { full_name: text(150, { required: true }), email: address, language: oneOf(['ar', 'en']), role }, { required: ['full_name', 'email', 'role'] });
+  await mayHandle(req, null, as);
+  const there = await accountOf(f.email);
+  if (there && !there.is_active) throw conflict('user_disabled');
+  if (there) { await addMember(req, there.id, as); return res.status(201).json({ added: true, user: { full_name: there.full_name, username: there.username } }); }
+  res.status(201).json(await inviteNew(req, { language: req.user.language, ...f }, async (db, userId) => {
+    const { status } = (await db.query('SELECT status FROM projects WHERE id = $1 FOR SHARE', [req.scope.projectId])).rows[0];
+    if (status === 'archived') throw conflict('project_archived');
+    await enrol(db, req, userId, as);
+  }));
+});
+r.post('/:userId/invite', authLimiter, need('members.invite'), async (req, res) => {
+  const userId = idParam(req.params.userId), m = (await query('SELECT role FROM project_members WHERE project_id = $1 AND user_id = $2', [req.scope.projectId, userId])).rows[0];
+  if (!m) throw notFound('member_not_found');
+  await mayHandle(req, userId, m.role);
+  res.json(await inviteAgain(req, userId, req.scope.projectId));
 });
 r.patch('/:userId', need('members.manage'), async (req, res) => {
   await setRole(req, idParam(req.params.userId), parse(req.body, { role }, { required: ['role'] }).role);

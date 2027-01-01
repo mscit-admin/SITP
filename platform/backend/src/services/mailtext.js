@@ -7,6 +7,8 @@ const TEXT = {
     news_n: 'تنبيهات جديدة: {n}', digest: 'ملخص اليوم', digest_n: 'ملخص اليوم: {n}', digest_intro: 'ما لم تقرأه بعد من أخبار مشاريعك.',
     why: 'تصلك هذه الرسالة لأن لك حسابًا في {app}.', choose: 'اختر ما يصلك بالبريد',
     invite: 'حسابك في {app}', invite_intro: 'أُنشئ لك حساب في {app}. اسم المستخدم: {username}', invite_button: 'اختيار كلمة المرور',
+    invite_by: 'دعاك {by} إلى {app}. اسم المستخدم: {username}', invite_to: 'المشروع: {project}. دورك: {role}.', invite_one: 'دعوة إلى {project}', project_added: 'أضافك {who} إلى {project} بدور {role}', project_added_0: 'أُضفت إلى {project} بدور {role}',
+    role_manager: 'مدير مشروع', role_member: 'عضو', role_observer: 'مراقب', role_client: 'عميل', role_admin: 'مدير النظام',
     password: 'كلمة مرور جديدة في {app}', password_intro: 'أرسل إليك مدير النظام رابطًا لاختيار كلمة مرور جديدة. اسم المستخدم: {username}. تبقى كلمتك الحالية صالحة حتى تختار غيرها.', password_button: 'اختيار كلمة مرور جديدة',
     forgot: 'طلب كلمة مرور جديدة في {app}', forgot_intro: 'طلب أحدهم كلمة مرور جديدة لحسابك. اسم المستخدم: {username}. إن كنت أنت من طلبها فاختر كلمة مرور جديدة من الزر.', forgot_button: 'اختيار كلمة مرور جديدة',
     forgot_note: 'إن لم تطلبها فتجاهل هذه الرسالة، ولن يتغير شيء: كلمتك الحالية تبقى صالحة. يعمل الرابط مرة واحدة حتى {until}. لا ترسله إلى أحد.',
@@ -25,6 +27,8 @@ const TEXT = {
     news_n: '{n} new notifications', digest: 'Daily summary', digest_n: 'Daily summary: {n}', digest_intro: 'The news of your projects that you have not read yet.',
     why: 'You get this email because you have an account in {app}.', choose: 'Choose what you get by email',
     invite: 'Your account in {app}', invite_intro: 'An account was created for you in {app}. Your username: {username}', invite_button: 'Choose a password',
+    invite_by: '{by} invited you to {app}. Your username: {username}', invite_to: 'Project: {project}. Your role: {role}.', invite_one: 'Invitation to {project}', project_added: '{who} added you to {project} as {role}', project_added_0: 'You were added to {project} as {role}',
+    role_manager: 'project manager', role_member: 'member', role_observer: 'observer', role_client: 'client', role_admin: 'system administrator',
     password: 'New password in {app}', password_intro: 'An administrator sent you a link to choose a new password. Your username: {username}. Your current password works until you choose another.', password_button: 'Choose a new password',
     forgot: 'New password requested in {app}', forgot_intro: 'Someone asked for a new password for your account. Your username: {username}. If it was you, choose a new password with the button.', forgot_button: 'Choose a new password',
     forgot_note: 'If it was not you, ignore this email and nothing changes: your current password still works. The link works once, until {until}. Do not send it to anyone.',
@@ -76,13 +80,14 @@ ${footer ? `<p style="max-width:560px;margin:14px auto 0;color:#666666;font-size
 // One notification of listNotifications() → what the email says of it. No text of a message or a note: only who and where.
 function item(n, lang, base) {
   const T = TEXT[lang], many = n.times > 1, first = n.fields?.[0], pick = k => n[`${k}_${lang}`] || n[`${k}_ar`];
-  const v = { who: n.actor, key: `${n.project_code}-${n.number}`, n: n.times, what: (n.fields ?? []).map(f => T['f_' + f] ?? f).join(T.and), channel: n.channel_general ? T.general : n.channel, group: n.group_name };
-  const title = n.kind === 'note' ? (many ? 'notes' : 'note') : n.kind === 'change' ? (many ? 'changes' : ['archived', 'restored'].includes(first) ? first : 'change') : n.kind === 'assigned' && !n.actor ? 'assigned_0' : n.kind;
+  const v = { who: n.actor, key: `${n.project_code}-${n.number}`, n: n.times, what: (n.fields ?? []).map(f => T['f_' + f] ?? f).join(T.and), channel: n.channel_general ? T.general : n.channel, group: n.group_name, project: pick('project'), role: T['role_' + n.my_role] };
+  const title = n.kind === 'note' ? (many ? 'notes' : 'note') : n.kind === 'change' ? (many ? 'changes' : ['archived', 'restored'].includes(first) ? first : 'change') : ['assigned', 'project_added'].includes(n.kind) && !n.actor ? n.kind + '_0' : n.kind;
   const path = n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}`
-    : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? `/projects/${n.project_id}/task/${n.number}` : `/projects/${n.project_id}/schedule`;
-  return { title: [title, v], name: pick('name'), place: pick('project'), url: base + path, due: n.due && wall(lang, new Date(n.due + 'T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }) };
+    : n.kind === 'project_added' ? `/projects/${n.project_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? `/projects/${n.project_id}/task/${n.number}` : `/projects/${n.project_id}/schedule`;
+  return { title: [title, v], name: pick('name'), place: n.kind === 'project_added' ? n.project_code : pick('project'), url: base + path, due: n.due && wall(lang, new Date(n.due + 'T12:00:00Z'), { dateStyle: 'medium', timeZone: 'UTC' }) };
 }
 
+const nameOf = (p, lang) => p['name_' + lang] || p.name_ar;
 const SHOWN = 20;
 // ctx: { lang, brand, base }, for each of the emails
 export function newsMail(ctx, user, list, digest = false) {
@@ -90,6 +95,7 @@ export function newsMail(ctx, user, list, digest = false) {
   return shell(ctx, { subject: digest ? ['digest_n', { n }] : one ? items[0].title : ['news_n', { n }], intro: [['hello', { name: user.full_name }], ...(digest ? [['digest_intro']] : []), ...(n > SHOWN ? [['more', { n: n - SHOWN }]] : [])],
     items, button: [one ? 'open' : 'all'], address: one ? items[0].url : ctx.base + '/notifications', footer: true });
 }
-export const linkMail = (ctx, user, kind, token, until) => shell(ctx, { subject: [kind], intro: [['hello', { name: user.full_name }], [kind + '_intro', { username: user.username }]], button: [kind + '_button'],
+export const linkMail = (ctx, user, kind, token, until, { by, to = [] } = {}) => shell(ctx, { subject: to.length === 1 ? ['invite_one', { project: nameOf(to[0], ctx.lang) }] : [kind],
+  intro: [['hello', { name: user.full_name }], [kind === 'invite' && by ? 'invite_by' : kind + '_intro', { username: user.username, by }], ...to.map(p => ['invite_to', { project: nameOf(p, ctx.lang), role: TEXT[ctx.lang]['role_' + p.role] }])], button: [kind + '_button'],
   note: [kind === 'forgot' ? 'forgot_note' : 'link_note', { until: wall(ctx.lang, until, { dateStyle: 'medium', timeStyle: 'short' }) }], address: `${ctx.base}/set-password#${token}` });
 export const testMail = ctx => shell(ctx, { subject: ['test'], intro: [['test_intro']], button: ['test_button'], address: ctx.base });

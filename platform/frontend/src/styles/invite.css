@@ -1,0 +1,2 @@
+.iv-place { margin-block-end: .6rem; } .iv-place .row { flex-wrap: nowrap; } .iv-place select { min-inline-size: 0; flex: 1 1 8rem; } .iv-place select:first-child { flex-grow: 2; }
+.iv-can { margin-block: .1rem .9rem; font-size: .92rem; } .iv-can summary { cursor: pointer; color: var(--muted); } .iv-can ul { list-style: disc; padding-inline-start: 1.3rem; margin-block: .3rem; } .iv-place .iv-can { margin-block: .35rem 0; }

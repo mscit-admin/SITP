@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { Check, Confirm, Copyable, Dialog, Filter, Form, Input, Loaded, ProjectStatus, Select, Tag, useLoad, useToast } from '../../components/ui.jsx';
 import { useI18n } from '../../i18n/index.jsx';
 import { api } from '../../lib/api.js';
+import Invite from '../../components/Invite.jsx';
 import { personFinder } from '../../lib/people.js';
 import { useSession } from '../../lib/session.jsx';
 import ImportUsers from './ImportUsers.jsx';
@@ -47,13 +48,13 @@ function Marks({ u }) {
 function List() {
   const { t, time } = useI18n();
   const state = useLoad(() => api.get('/users'), []), account = useAccount(state.reload);
-  const [q, setQ] = useState(''), [active, setActive] = useState(''), [admins, setAdmins] = useState(false), [no2fa, setNo2fa] = useState(false);
+  const [q, setQ] = useState(''), [active, setActive] = useState(''), [admins, setAdmins] = useState(false), [no2fa, setNo2fa] = useState(false), [inviting, setInviting] = useState(false);
   const found = personFinder(q);
   const match = u => found(u) && (!active || u.is_active === (active === 'active'))
     && (!admins || u.is_system_admin) && (!no2fa || !u.totp_enabled);
   return (
     <>
-      <div className="head"><h1>{t('users')}</h1><Link className="btn" to="/admin/users/import">{t('im_open')}</Link><button className="btn primary" onClick={() => account.open({})}>{t('new_user')}</button></div>
+      <div className="head"><h1>{t('users')}</h1><Link className="btn" to="/admin/users/import">{t('im_open')}</Link><button className="btn" onClick={() => setInviting(true)}>{t('iv_open')}</button><button className="btn primary" onClick={() => account.open({})}>{t('new_user')}</button></div>
       <div className="toolbar">
         <input type="search" className="user-search" aria-label={t('search_users')} placeholder={t('search_users')} value={q} onChange={e => setQ(e.target.value)} />
         <Filter label={t('account_state')} value={active} onChange={setActive} options={[['active', t('active')], ['disabled', t('disabled')]]} />
@@ -74,6 +75,7 @@ function List() {
         </table></div><p className="muted small perm-note" role="status">{t('users_n', { n: list.length })}</p></>;
       }}</Loaded>
       {account.dialogs}
+      {inviting && <Invite onClose={() => setInviting(false)} onDone={() => { setInviting(false); state.reload(); }} />}
     </>
   );
 }

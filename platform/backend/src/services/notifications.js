@@ -21,21 +21,21 @@ const VISIBLE = `FROM notifications n
   LEFT JOIN project_members m ON m.project_id = n.project_id AND m.user_id = n.user_id
   LEFT JOIN messages h ON n.kind = 'group_mention' AND h.id = n.entity_id AND h.deleted_at IS NULL
   LEFT JOIN chat_group_members gm ON gm.group_id = h.group_id AND gm.user_id = n.user_id AND h.id > gm.from_id
-  JOIN users u ON u.id = n.user_id AND (n.kind = 'group_mention' OR p.id IS NOT NULL) AND (u.is_system_admin OR n.kind = 'group_mention' OR CASE WHEN n.kind = 'request_asked' THEN m.role = ANY($5) WHEN ${TALK} OR ${DECIDED} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
+  JOIN users u ON u.id = n.user_id AND (n.kind = 'group_mention' OR p.id IS NOT NULL) AND (u.is_system_admin OR n.kind = 'group_mention' OR CASE WHEN n.kind = 'project_added' THEN m.role IS NOT NULL WHEN n.kind = 'request_asked' THEN m.role = ANY($5) WHEN ${TALK} OR ${DECIDED} THEN m.role = ANY($2) WHEN n.kind = 'chat_mention' THEN m.role = ANY($3) ELSE m.role IN ('manager', 'member') END)
   LEFT JOIN chat_groups gr ON gr.id = gm.group_id AND (gr.project_id IS NULL OR EXISTS (SELECT 1 FROM projects gp LEFT JOIN project_members k ON k.project_id = gp.id AND k.user_id = n.user_id
     WHERE gp.id = gr.project_id AND gp.status <> 'archived' AND (u.is_system_admin OR k.role = ANY($3))))
   LEFT JOIN change_requests q ON n.kind LIKE 'request%' AND q.project_id = n.project_id AND q.id = n.entity_id AND (n.kind <> 'request_asked' OR q.status = 'open')
-  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind NOT IN ('chat_mention', 'group_mention') AND t.project_id = n.project_id AND t.id = CASE WHEN n.kind LIKE 'request%' THEN q.task_id ELSE n.entity_id END AND (t.archived_at IS NULL OR ${TALK} OR ${DECIDED})
+  LEFT JOIN tasks t ON n.kind NOT LIKE 'milestone%' AND n.kind NOT IN ('chat_mention', 'group_mention', 'project_added') AND t.project_id = n.project_id AND t.id = CASE WHEN n.kind LIKE 'request%' THEN q.task_id ELSE n.entity_id END AND (t.archived_at IS NULL OR ${TALK} OR ${DECIDED})
   LEFT JOIN milestones s ON n.kind LIKE 'milestone%' AND s.project_id = n.project_id AND s.id = n.entity_id AND s.archived_at IS NULL
   LEFT JOIN messages g ON n.kind = 'chat_mention' AND g.project_id = n.project_id AND g.id = n.entity_id AND g.deleted_at IS NULL
   LEFT JOIN channels c ON c.project_id = g.project_id AND c.id = g.channel_id
   LEFT JOIN users a ON a.id = n.actor_id
-  WHERE n.user_id = $1 AND (t.id IS NOT NULL OR s.id IS NOT NULL OR (c.id IS NOT NULL AND $4) OR (gr.id IS NOT NULL AND $4))`;
+  WHERE n.user_id = $1 AND (n.kind = 'project_added' OR t.id IS NOT NULL OR s.id IS NOT NULL OR (c.id IS NOT NULL AND $4) OR (gr.id IS NOT NULL AND $4))`;
 const reader = async user => [user.id, await rolesWith('task.view'), await rolesWith('chat.use'), (await chatOf(user)).open && await takesPart(user.id), await rolesWith('task.approve')];
 
 export const unreadCount = async user => (await query(`SELECT count(*)::int AS n ${VISIBLE} AND n.read_at IS NULL`, await reader(user))).rows[0].n;
 export const listNotifications = async (user, { unread = false, toEmail = false } = {}) => (await query(`SELECT n.id, n.kind, n.due, n.created_at, n.read_at IS NOT NULL AS read,
-    n.times, n.detail AS fields, q.reason, a.full_name AS actor, coalesce(g.id, h.id) AS message_id, gr.id AS group_id, gr.name AS group_name, c.id AS channel_id, c.name AS channel, c.is_general AS channel_general, t.archived_at IS NOT NULL AS archived,
+    n.times, n.detail AS fields, CASE WHEN u.is_system_admin THEN 'admin' ELSE m.role END AS my_role, q.reason, a.full_name AS actor, coalesce(g.id, h.id) AS message_id, gr.id AS group_id, gr.name AS group_name, c.id AS channel_id, c.name AS channel, c.is_general AS channel_general, t.archived_at IS NOT NULL AS archived,
     n.project_id, p.name_ar AS project_ar, p.name_en AS project_en, p.code AS project_code, t.component_id, t.number, t.priority, t.type, ${TASK_LABELS},
     coalesce(t.title_ar, s.name_ar) AS name_ar, coalesce(t.title_en, s.name_en) AS name_en ${VISIBLE} ${unread ? 'AND n.read_at IS NULL' : ''} ${toEmail ? `AND n.emailed_at IS NULL AND n.created_at > now() - interval '3 days'` : ''} ORDER BY n.id DESC LIMIT 100`, await reader(user))).rows;
 

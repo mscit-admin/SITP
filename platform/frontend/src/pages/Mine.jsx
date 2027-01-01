@@ -34,11 +34,12 @@ function useNews() {
     if (n.kind === 'mention') return t('nt_mention', { who, key });
     if (n.kind === 'note') return t(many ? 'nt_notes' : 'nt_note', { n: n.times, who, key });
     if (n.kind === 'change') return !many && ['archived', 'restored'].includes(n.fields[0]) ? t('nt_' + n.fields[0], { who, key }) : t(many ? 'nt_changes' : 'nt_change', { n: n.times, who, key, what });
+    if (n.kind === 'project_added') return t(who ? 'nt_project_added' : 'nt_project_added_0', { who, project: n['project_' + lang] || n.project_ar, role: t('role_' + n.my_role) });
     if (n.kind.startsWith('request_')) return t('nt_' + n.kind, { who, key });
     return n.kind === 'assigned' && who ? t('nt_assigned', { who, key }) : t('n_' + n.kind);
   };
 }
-const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
+const target = n => (n.kind === 'chat_mention' ? `/chat/c/${n.channel_id}?m=${n.message_id}` : n.kind === 'group_mention' ? `/chat/g/${n.group_id}?m=${n.message_id}` : n.kind === 'project_added' ? `/projects/${n.project_id}` : n.kind === 'request_asked' ? `/projects/${n.project_id}/approvals` : n.number ? taskUrl(n.project_id, n.number) : `/projects/${n.project_id}/schedule`);
 const LIMIT = 100;                                       // rows of the list (services/notifications.js)
 
 export function Notifications() {

@@ -18,6 +18,7 @@ before(async () => {
   const g = (await c.mgr.post(url + '/groups', { name_ar: 'م', name_en: 'G' })).data;
   comp = (await c.mgr.post(url + '/components', { name_ar: 'ك', name_en: 'C', group_id: g.id })).data;
   other = '/projects/' + (await admin.post('/projects', { code: 'OTH', name_ar: 'ب', name_en: 'B', manager_ids: [id.stranger] })).data.id;
+  await t.pool.query('DELETE FROM notifications');        // of being added to the project: test/invitations.test.js
 });
 after(() => { live.closeStreams(); return t.stop(); });
 
@@ -232,7 +233,7 @@ test('what is shown follows the access the reader has now', async () => {
   assert.equal((await c.ali.put(at(x) + '/watch', {})).status, 404);
   await note('mgr', x, '@ali');
   ok(await admin.post(url + '/members', { user_id: id.ali, role: 'member' }));
-  assert.deepEqual(await kinds(), ['change', 'mention']);
+  assert.deepEqual(await kinds(), ['project_added', 'change', 'mention']);
 });
 
 test('chat mentions: only with chat.use, and not of a deleted message; never mistaken for a task', async () => {

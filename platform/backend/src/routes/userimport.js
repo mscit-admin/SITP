@@ -155,7 +155,7 @@ r.post('/invite', async (req, res) => {
   const results = await Promise.all(ids.map(async userId => {
     const u = found.get(userId), no = why(u);
     if (no) return { user_id: userId, error: no };
-    const e = await sendLink(u, s);
+    const e = await sendLink(u, s, { by: req.user.full_name });
     if (e) return { user_id: userId, error: e.code, server: e.scope === 'server' };           // server: nothing can be sent now
     await tx(db => audit(db, req, { action: 'send_link', entity: 'user', entityId: userId, label: u.username }));
     return { user_id: userId, error: null };
