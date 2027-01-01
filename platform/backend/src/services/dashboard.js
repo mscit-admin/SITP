@@ -2,7 +2,7 @@
 // services/report.js compute them, this file only puts them side by side.
 import { query } from '../db/pool.js';
 import { permissionsOf, projectsWith } from './access.js';
-import { addDays, loadCalendar, today } from './calendar.js';
+import { addDays, loadCalendars, today } from './calendar.js';
 import { peopleOf } from './report.js';
 import { waitingFor } from './requests.js';
 import { schedulesOf } from './structure.js';
@@ -20,8 +20,8 @@ export const behind = (p, overdue) => (!RUNNING.includes(p.status) || p.pct === 
 const order = (a, b) => RUNNING.includes(b.status) - RUNNING.includes(a.status) || (b.behind.length > 0) - (a.behind.length > 0) || b.overdue - a.overdue || b.at_risk - a.at_risk || (a.gap ?? 0) - (b.gap ?? 0);
 
 export async function dashboardOf(user) {
-  const db = { query }, list = await projectsWith(user, 'task.view'), day = today(), cal = await loadCalendar(db);
-  const data = await schedulesOf(db, list, { curve: false });
+  const db = { query }, list = await projectsWith(user, 'task.view'), day = today(), cals = await loadCalendars(db, list.map(p => p.id));
+  const data = await schedulesOf(db, list, { curve: false, cals });
   const approver = new Map();
   for (const role of new Set(list.map(p => p.role))) approver.set(role, (await permissionsOf(role)).includes('task.approve'));
   const waiting = await waitingFor(user.id, list.filter(p => approver.get(p.role)).map(p => p.id));
@@ -30,7 +30,7 @@ export async function dashboardOf(user) {
     const s = data.get(id), p = { id, code, name_ar, name_en, status, due_date, pct: s.pct, planned_now: s.planned_now,
       gap: s.pct === null || s.planned_now === null ? null : Math.round((s.pct - s.planned_now) * 10) / 10, forecast: s.forecast, late: s.late,
       tasks: s.tree.tasks, done: s.tree.done, overdue: s.counts.overdue ?? 0, at_risk: s.counts.at_risk ?? 0, requests: waiting.get(id) ?? 0 };
-    return { ...p, behind: behind(p, !!due_date && cal.count(addDays(due_date, 1), day) > 0) };
+    return { ...p, behind: behind(p, !!due_date && cals.of(id).count(addDays(due_date, 1), day) > 0) };
   }).sort(order);
 
   const running = projects.filter(p => RUNNING.includes(p.status)), sum = (rows, k) => rows.reduce((a, p) => a + p[k], 0);

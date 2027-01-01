@@ -3,7 +3,7 @@
 import { query, tx } from '../db/pool.js';
 import { rolesWith } from './access.js';
 import { chatOf } from './chatrules.js';
-import { loadCalendar, today } from './calendar.js';
+import { loadCalendars, today } from './calendar.js';
 import { TASK_LABELS } from './labels.js';
 import { takesPart } from './chat.js';
 import { signal } from './live.js';
@@ -64,18 +64,18 @@ async function work(db, day, told) {
 
   // alerts only for work that is going on
   const active = projects.filter(p => ['planning', 'active'].includes(p.status)).map(p => p.id);
-  const cal = await loadCalendar(db), rows = [];
+  const cals = await loadCalendars(db, active), rows = [];
   const tasks = (await db.query(`SELECT t.id, t.project_id, t.assignee_id, t.percent, t.planned_start, t.planned_due, t.actual_done ${LIVE_TASKS}
     AND t.project_id = ANY($1) AND t.percent < 100 AND t.planned_due IS NOT NULL AND t.assignee_id IS NOT NULL`, [active])).rows;
   for (const t of tasks) {
-    const s = taskSchedule(t, cal, day);
+    const s = taskSchedule(t, cals.of(t.project_id, t.assignee_id), day);
     const kind = s.late ? 'overdue' : s.remaining <= SOON ? 'due_soon' : null;
     if (kind) rows.push([t.assignee_id, t.project_id, kind, t.id, t.planned_due]);
   }
   const milestones = (await db.query(`SELECT s.*, m.user_id FROM milestones s JOIN project_members m ON m.project_id = s.project_id AND m.role = 'manager'
     WHERE s.project_id = ANY($1) AND s.archived_at IS NULL AND s.done_date IS NULL`, [active])).rows;
   for (const m of milestones) {
-    const s = milestoneSchedule(m, cal, day);
+    const s = milestoneSchedule(m, cals.of(m.project_id), day);
     if (s.state !== 'upcoming') rows.push([m.user_id, m.project_id, 'milestone_' + s.state, m.id, m.due_date]);
   }
   let alerts = 0;

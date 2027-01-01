@@ -138,3 +138,6 @@ h2 > span > small { font-weight: 400; font-size: .86rem; }
 }
 mark { background: #ffe9a8; color: inherit; border-radius: 3px; } .arrived { background: var(--warn-soft); box-shadow: 0 0 0 .4rem var(--warn-soft); border-radius: 1px; }
 .mention { background: var(--accent-soft); color: var(--accent-ink); border-radius: 4px; padding: 0 .2rem; font-weight: 600; }
+
+/* working days: components/WorkingDays.jsx */
+.wd { margin-block-start: 1rem; } .wd .row.between > h3 { margin: 0; font-size: 1rem; } .wd-week { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; margin-block-end: .9rem; } .wd-note { margin-block-start: .6rem; }

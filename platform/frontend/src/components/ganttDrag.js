@@ -9,6 +9,11 @@ import { useToast } from './ui.jsx';
 const FOLLOW = 'pmp.gantt.followers';
 const HOLD = 400, PAUSE = 1500;                          // ms: a press that starts a drag by touch; the keyboard at rest
 export const width = (start, due, px) => Math.max((daysBetween(start, due) + 1) * px - 2, 6);
+// The calendar of each task of a plan: of its assignee, where their days off differ, or of the project
+export function calendarsOf(d) {
+  const base = makeCalendar(d), people = new Map(Object.entries(d.people_off).map(([id, weekend]) => [Number(id), makeCalendar({ ...d, weekend })]));
+  return task => people.get(task?.assignee_id) ?? base;
+}
 export const EDGES = 18;                                 // px: a narrower bar is only moved
 const startOf = z => z.planned_start ?? z.planned_due;
 
@@ -19,7 +24,8 @@ export function useGanttDrag({ p, d, px, box, label, say, reload }) {
   const { t, day, lang, errText } = useI18n(), { show: toast } = useToast(), dir = lang === 'ar' ? -1 : 1;
   const [followers, setFollowers] = useState(() => { try { return localStorage.getItem(FOLLOW) !== '0'; } catch { return true; } });
   const flip = () => { setFollowers(!followers); try { localStorage.setItem(FOLLOW, followers ? '0' : '1'); } catch { /* private mode */ } };
-  const cal = useMemo(() => makeCalendar(d), [d]), by = useMemo(() => new Map(d.tasks.map(z => [z.id, z])), [d]);
+  // each task in its own calendar; a milestone in that of the project
+  const calOf = useMemo(() => calendarsOf(d), [d]), by = useMemo(() => new Map(d.tasks.map(z => [z.id, z])), [d]);
   // now: the change in the making { el, item, stone, edge, to, list, ... }; drawn: the bars that are not where React put them
   const now = useRef(null), drawn = useRef(new Set()), busy = useRef(false), still = useRef(false), last = useRef(null);
 
@@ -54,7 +60,7 @@ export function useGanttDrag({ p, d, px, box, label, say, reload }) {
     if (s.stone) { s.list = to.planned_due === item.due_date ? [] : [to]; place(s.el, item.due_date, to.planned_due, null, 'held'); }
     else {
       s.followers = followers;
-      s.list = shiftTasks(d, cal, item.id, to, followers);
+      s.list = shiftTasks(d, calOf, item.id, to, followers);
       const moving = new Map(s.list.map(x => [x.id, x]));
       for (const el of drawn.current) if (el !== s.el && !moving.has(Number(el.dataset.task))) { el.style.translate = ''; el.style.minInlineSize = ''; el.style.maxInlineSize = ''; delete el.dataset.pushed; drawn.current.delete(el); }
       place(s.el, startOf(item), startOf(to), to.planned_due, 'held');
@@ -128,7 +134,7 @@ export function useGanttDrag({ p, d, px, box, label, say, reload }) {
       if (s.stone) s.to = { planned_due: addDays(z.due_date, n) };
       else if (s.edge === 'start') { const v = addDays(z.planned_start, n); s.to = { planned_start: v < z.planned_due ? v : z.planned_due, planned_due: z.planned_due }; }
       else if (s.edge === 'due') { const v = addDays(z.planned_due, n); s.to = { planned_start: z.planned_start, planned_due: v > z.planned_start ? v : z.planned_start }; }
-      else s.to = moveBy(z, n, cal);
+      else s.to = moveBy(z, n, calOf(z));
       draw(s);
     }
     float(s);
@@ -186,7 +192,7 @@ export function useGanttDrag({ p, d, px, box, label, say, reload }) {
     if (busy.current || s?.pointer) return;
     if (s && !mine) return save(s);
     const k = s ?? (now.current = { el: e.currentTarget, item, stone, to: stone ? { planned_due: item.due_date } : { planned_start: item.planned_start, planned_due: item.planned_due } });
-    const step = (e.key === 'ArrowRight' ? 1 : -1) * dir, to = k.to, from = startOf(to);
+    const cal = calOf(item), step = (e.key === 'ArrowRight' ? 1 : -1) * dir, to = k.to, from = startOf(to);
     if (stone) k.to = { planned_due: addDays(to.planned_due, step) };
     else if (e.shiftKey) { const v = addDays(to.planned_due, step); k.to = { ...to, planned_due: to.planned_start && v < to.planned_start ? to.planned_start : v }; }
     // over the days off, which would send it back to where it was

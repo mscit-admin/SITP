@@ -5,6 +5,7 @@ import { useOpenRequests } from '../components/Requests.jsx';
 import { Area, Bar, Check, Form, Input, Loaded, Pct, ProjectStatus, Select, Tag, useLoad, useToast } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
+import WorkingDays from '../components/WorkingDays.jsx';
 import { usePlace } from '../components/Shell.jsx';
 import { AuditList } from './admin/Audit.jsx';
 import Approvals from './Approvals.jsx';
@@ -94,7 +95,7 @@ function Settings({ p }) {
   const [f, set] = useState(initial);
   const on = k => v => set({ ...f, [k]: v });
   const locked = !p.editable;
-  return (
+  return (<>
     <section className="card narrow">
       <Form onSubmit={async () => {
         await api.patch(p.url, locked ? { status: f.status } : f);
@@ -119,5 +120,6 @@ function Settings({ p }) {
         </fieldset>
       </Form>
     </section>
-  );
+    <WorkingDays p={p} />
+  </>);
 }

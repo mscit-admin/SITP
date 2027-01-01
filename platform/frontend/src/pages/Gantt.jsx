@@ -1,10 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { EDGES, useGanttDrag, width as widthOf } from '../components/ganttDrag.js';
+import { calendarsOf, EDGES, useGanttDrag, width as widthOf } from '../components/ganttDrag.js';
 import ItemForm from '../components/ItemForm.jsx';
 import { PendingMark } from '../components/Requests.jsx';
 import { Priority, taskUrl, TypeTag } from '../components/TaskBits.jsx';
 import { Filter, Loaded, Pct, Schedule, Waiting, useLoad } from '../components/ui.jsx';
+import { useWeek } from '../components/WorkingDays.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
 import { useSession } from '../lib/session.jsx';
@@ -35,6 +36,7 @@ function Chart({ p, d, reload }) {
   const flip = () => { setPath(!path); try { localStorage.setItem(PATH, path ? '' : '1'); } catch { /* private mode */ } };
   const cp = d.critical_path, onPath = t(cp.links ? 'cp_on' : 'cp_decides');
   const slackOf = z => (path && z.path ? (z.path.critical ? onPath : t('cp_slack', { n: z.path.slack })) : null);
+  const week = useWeek(), offOf = z => (d.people_off[z.assignee_id] ? t('wd_tip', { name: z.assignee_name, days: week(d.people_off[z.assignee_id]) }) : null);
   const box = useRef(null), when = useRef(null), say = useRef(null), hint = useId();
   const px = ZOOM[zoom], from = span[0] - 7, days = span[1] - from + 15, x = n => (n - from) * px, width = days * px;
   const edit = p.can('structure.edit') && p.editable;
@@ -51,14 +53,15 @@ function Chart({ p, d, reload }) {
   }, [d, who, lang, p.groups]);
   const at = new Map(rows.map((r, i) => [r.task?.id, i]));
   const start = z => num(z.planned_start ?? z.planned_due);
-  const months = [], off = [], free = new Set(d.holidays);
+  const months = [], off = [], shared = useMemo(() => calendarsOf(d)(), [d]);
   for (let n = from; n < from + days; n++) {
     const s = iso(n);
     if (n === from || s.endsWith('-01')) months.push(n);
-    if (zoom !== 'month' && (free.has(s) || d.weekend.includes(new Date(n * 86_400_000).getUTCDay()))) off.push(n);
+    if (zoom !== 'month' && !shared.isWorking(s)) off.push(n);
   }
   const by = new Map(d.tasks.map(z => [z.id, z])), conflicts = d.dependencies.filter(c => c.conflict);
   const undated = d.tasks.filter(z => !z.planned_due).length;
+  const tall = Math.max(rows.length, Math.min(rows.length, 6) + 6) * ROW;      // room for the tip under each of the first rows
   const goToday = () => { const el = box.current; el.scrollLeft = (lang === 'ar' ? -1 : 1) * Math.max(0, x(num(d.today)) - 120); };
   // after the frame: the page direction changes with the language, later than this effect
   useEffect(() => { const id = requestAnimationFrame(goToday); return () => cancelAnimationFrame(id); }, [zoom, lang]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,7 +75,7 @@ function Chart({ p, d, reload }) {
     const line = x2 >= x1 + 14 ? `M${x1},${y1}H${x2 - 8}V${y2}H${x2 - end}` : `M${x1},${y1}h6V${mid}H${x2 - 8}V${y2}H${x2 - end}`;
     return <path key={`${c.task_id}-${c.depends_on_id}`} className={'dep' + (c.conflict ? ' conflict' : '') + (hot ? ' critical' : '')} d={line} markerEnd={`url(#${c.conflict ? 'tip-bad' : hot ? 'tip-critical' : 'tip'})`} />;
   };
-  const label = z => `${nm(z, 'title')}, ${z.planned_start ? day(z.planned_start) + ' – ' : ''}${day(z.planned_due)}, ${z.percent}%, ${t('s_' + z.schedule.state)}${slackOf(z) ? `, ${slackOf(z)}` : ''}`;
+  const label = z => `${nm(z, 'title')}, ${z.planned_start ? day(z.planned_start) + ' – ' : ''}${day(z.planned_due)}, ${z.percent}%, ${t('s_' + z.schedule.state)}${slackOf(z) ? `, ${slackOf(z)}` : ''}${offOf(z) ? `, ${offOf(z)}` : ''}`;
   return (
     <>
       <div className="toolbar">
@@ -86,11 +89,11 @@ function Chart({ p, d, reload }) {
       {path && <p className="g-path">{cp.end ? <><strong>{t('cp_end', { day: day(cp.end) })}</strong> {cp.links ? t('cp_n', { n: cp.critical }) : <>{t('cp_alone', { n: cp.critical })} {t('cp_link')}</>}</> : t('cp_none')}{cp.undated > 0 && <> {t('cp_undated', { n: cp.undated })}</>}</p>}
       {conflicts.length > 0 && <details className="notice block"><summary>{t('conflicts_n', { n: conflicts.length })}</summary><ul>{conflicts.slice(0, 50).map(c => <li key={`${c.task_id}-${c.depends_on_id}`}>{t('conflict_line', { task: nm(by.get(c.task_id), 'title'), before: nm(by.get(c.depends_on_id), 'title') })}</li>)}</ul></details>}
       <div className={'gantt' + (path && cp.end ? ' path' : '')} ref={box} tabIndex={0} aria-label={t('gantt')} style={{ '--row': ROW + 'px', '--head': HEAD + 'px' }}>
-        <div className="g-names"><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : r.task?.path?.critical ? ' critical' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? (r.task ? <Link className="t-title plain" to={taskUrl(p.project.id, r.task.number)}>{nm(r.task, 'title')}</Link> : nm(r.milestone))}</div>)}</div>
+        <div className="g-names" style={{ minBlockSize: HEAD + tall }}><div className="g-head" />{rows.map(r => <div key={r.key} className={'g-name' + (r.head ? ' h' : r.task?.path?.critical ? ' critical' : '')} title={r.head ?? nm(r.milestone ?? r.task, r.task ? 'title' : 'name')}>{r.head ?? (r.task ? <Link className="t-title plain" to={taskUrl(p.project.id, r.task.number)}>{nm(r.task, 'title')}</Link> : nm(r.milestone))}</div>)}</div>
         <div className="g-time" style={{ inlineSize: width }}>
           <div className="g-head">{months.map((n, i) => ((months[i + 1] ?? from + days) - n) * px > 60 && <span key={n} className="g-month" style={{ insetInlineStart: x(n) }}>{shortDay(iso(n), true)}</span>)}
             {zoom !== 'month' && Array.from({ length: days }, (_, i) => from + i).filter(n => zoom === 'day' || new Date(n * 86_400_000).getUTCDay() === 0).map(n => <span key={n} className="g-day num" style={{ insetInlineStart: x(n), inlineSize: zoom === 'day' ? px : px * 7 }}>{Number(iso(n).slice(8))}</span>)}</div>
-          <div className="g-body" style={{ blockSize: rows.length * ROW }}>
+          <div className="g-body" style={{ blockSize: tall }}>
             {off.map(n => <i key={n} className="g-off" style={{ insetInlineStart: x(n), inlineSize: px }} />)}
             {months.map(n => <i key={'m' + n} className="g-line" style={{ insetInlineStart: x(n) }} />)}
             {rows.map((r, i) => r.head && <i key={r.key} className="g-band" style={{ insetBlockStart: i * ROW }} />)}
@@ -115,7 +118,7 @@ function Chart({ p, d, reload }) {
               return <div key="tip" className="g-tip" style={{ insetInlineStart: Math.min(Math.max(0, x(r.task ? start(z) : num(z.due_date))), Math.max(0, width - 270)), ...(up ? { insetBlockEnd: (rows.length - i) * ROW } : { insetBlockStart: (i + 1) * ROW }) }}>
                 <strong>{nm(z, r.task ? 'title' : 'name')}</strong>
                 {r.task && <span className="t-meta"><bdi className="code" dir="ltr">{p.project.code}-{z.number}</bdi><TypeTag value={z.type} /><Priority value={z.priority} /></span>}
-                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}</> : <span className="muted">{day(z.due_date)}</span>}
+                {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{offOf(z) && <span className="muted">{offOf(z)}</span>}{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}</> : <span className="muted">{day(z.due_date)}</span>}
                 <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span>{r.task && <PendingMark p={p} items={z.pending} />}</div>;
             })}
           </div>

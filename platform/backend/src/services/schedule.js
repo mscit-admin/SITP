@@ -51,18 +51,19 @@ export function shares(groups, tasks) {
 }
 
 // project: { start_date, due_date }; tree: { pct, groups }; tasks: live tasks; snapshots: [{ day, pct }] oldest first.
+// cal: of the project; calOf(task): of each task, where the share planned of it until a day is counted.
 // A missing date of a task is taken from the project; without any due date the task is left out. Tasks without a due
 // date of their own are counted in `undated`.
-export function projectSchedule({ project, tree, tasks, snapshots, cal, day, curve: withCurve = true }) {
+export function projectSchedule({ project, tree, tasks, snapshots, cal, calOf = () => cal, day, curve: withCurve = true }) {
   const share = shares(tree.groups, tasks);
   const plan = [];
   let undated = 0;
   for (const t of tasks) {
     const due = t.planned_due ?? project.due_date;
     if (!t.planned_due) undated++;
-    if (due && share.get(t.id)) plan.push({ start: t.planned_start ?? (project.start_date <= due ? project.start_date : null), due, share: share.get(t.id) });
+    if (due && share.get(t.id)) plan.push({ start: t.planned_start ?? (project.start_date <= due ? project.start_date : null), due, share: share.get(t.id), cal: calOf(t) });
   }
-  const planned = d => round(plan.reduce((a, p) => a + p.share * elapsed(cal, p.start, p.due, d), 0) * 100);
+  const planned = d => round(plan.reduce((a, p) => a + p.share * elapsed(p.cal, p.start, p.due, d), 0) * 100);
   const pct = tree.pct ?? 0;
 
   // pace: progress per working day, from the oldest snapshot of the window; from the first started task before

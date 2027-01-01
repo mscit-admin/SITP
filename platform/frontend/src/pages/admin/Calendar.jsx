@@ -12,7 +12,8 @@ export default function CalendarPage() {
     <>
       <div className="head"><h1>{t('work_calendar')}</h1></div>
       <p className="muted">{t('calendar_note')}</p>
-      <Loaded state={state}>{({ weekend, holidays }) => (
+      <Loaded state={state}>{({ weekend, holidays, own_days: own }) => (<>
+        {own > 0 && <p className="muted">{t('wd_admin', { n: own })}</p>}
         <div className="two-col">
           <section className="card"><h2>{t('weekend')}</h2><div className="pick tall">{[0, 1, 2, 3, 4, 5, 6].map(n => (
             <Check key={n} label={weekday(n)} value={weekend.includes(n)} onChange={on => run(() => api.put('/calendar/weekend', { weekend: on ? [...weekend, n] : weekend.filter(x => x !== n) }))} />))}</div></section>
@@ -20,7 +21,7 @@ export default function CalendarPage() {
             {holidays.length ? <ul className="notes">{holidays.map(h => <li key={h.day} className="row between"><span>{nm(h)} <span className="muted small block-line">{weekday(new Date(h.day + 'T00:00:00').getDay())} · {day(h.day)}</span></span>
               <button className="btn small" onClick={() => setAsk(h)}>{t('remove')}</button></li>)}</ul> : <p className="muted">{t('no_holidays')}</p>}</section>
         </div>
-      )}</Loaded>
+      </>)}</Loaded>
       {adding && <Holiday onClose={() => setAdding(false)} onSaved={() => { setAdding(false); state.reload(); }} />}
       {ask && <Confirm title={t('remove_holiday_ask', { name: nm(ask), day: day(ask.day) })} action={t('remove')} onClose={() => setAsk(null)} onConfirm={() => run(() => api.del('/calendar/holidays/' + ask.day))} />}
     </>
