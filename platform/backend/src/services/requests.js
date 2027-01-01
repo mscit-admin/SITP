@@ -218,6 +218,10 @@ export async function listRequests(req) {
 export const openCount = async req => (await query(`SELECT count(*)::int AS n FROM change_requests WHERE project_id = $1 AND status = 'open' AND ($2::int IS NULL OR requester_id = $2)`,
   [req.scope.projectId, whose(req)])).rows[0].n;
 
+// Open requests of others, per project: those a person who may approve there can decide. → Map(projectId → number)
+export const waitingFor = async (userId, projectIds) => new Map((await query(`SELECT project_id, count(*)::int AS n FROM change_requests
+  WHERE project_id = ANY($1) AND status = 'open' AND requester_id <> $2 GROUP BY 1`, [projectIds, userId])).rows.map(r => [r.project_id, r.n]));
+
 // Tasks with the open requests the reader may see, as `pending`; it is missing where there is none.
 export async function withPending(req, tasks) {
   if (!tasks.length) return tasks;

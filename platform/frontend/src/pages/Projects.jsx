@@ -7,7 +7,7 @@ import { useSession } from '../lib/session.jsx';
 
 export default function Projects() {
   const { t, nm, day } = useI18n();
-  const { user } = useSession();
+  const { user, refresh } = useSession();
   const [adding, setAdding] = useState(false), navigate = useNavigate();
   const list = useLoad(() => api.get('/projects'), []);
   return (
@@ -25,7 +25,7 @@ export default function Projects() {
           </Link></li>
         ))}</ul>
       ) : <div className="empty"><h2>{t('no_projects')}</h2><p className="muted">{t(user.is_system_admin ? 'no_projects_admin' : 'no_projects_user')}</p></div>)}</Loaded>
-      {adding && <Dialog title={t('new_project')} onClose={() => setAdding(false)}><NewProject onCancel={() => setAdding(false)} onDone={p => navigate(`/projects/${p.id}`)} /></Dialog>}
+      {adding && <Dialog title={t('new_project')} onClose={() => setAdding(false)}><NewProject onCancel={() => setAdding(false)} onDone={p => { if (!user.dashboard) refresh(); navigate(`/projects/${p.id}`); }} /></Dialog>}
     </>
   );
 }

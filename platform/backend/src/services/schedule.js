@@ -39,12 +39,12 @@ export function milestoneSchedule(m, cal, day) {
 export function shares(groups, tasks) {
   const byComp = Map.groupBy(tasks, t => t.component_id), out = new Map();
   const total = xs => xs.reduce((a, x) => a + x.weight, 0);
-  const live = groups.filter(g => !g.archived_at && g.pct !== null && g.weight > 0);
+  const live = groups.filter(g => !g.archived_at && g.pct !== null && g.weight > 0), inProject = total(live);
   for (const g of live) {
-    const comps = g.components.filter(c => !c.archived_at && c.pct !== null && c.weight > 0);
+    const comps = g.components.filter(c => !c.archived_at && c.pct !== null && c.weight > 0), inGroup = total(comps);
     for (const c of comps) {
-      const ts = byComp.get(c.id) ?? [];
-      for (const t of ts) out.set(t.id, (g.weight / total(live)) * (c.weight / total(comps)) * (t.weight / total(ts)));
+      const ts = byComp.get(c.id) ?? [], inComp = total(ts);
+      for (const t of ts) out.set(t.id, (g.weight / inProject) * (c.weight / inGroup) * (t.weight / inComp));
     }
   }
   return out;
@@ -53,7 +53,7 @@ export function shares(groups, tasks) {
 // project: { start_date, due_date }; tree: { pct, groups }; tasks: live tasks; snapshots: [{ day, pct }] oldest first.
 // A missing date of a task is taken from the project; without any due date the task is left out. Tasks without a due
 // date of their own are counted in `undated`.
-export function projectSchedule({ project, tree, tasks, snapshots, cal, day }) {
+export function projectSchedule({ project, tree, tasks, snapshots, cal, day, curve: withCurve = true }) {
   const share = shares(tree.groups, tasks);
   const plan = [];
   let undated = 0;
@@ -77,9 +77,9 @@ export function projectSchedule({ project, tree, tasks, snapshots, cal, day }) {
   else if (pace > 0 && (100 - pct) / pace <= 2600) forecast = cal.after(day, Math.max(1, Math.ceil((100 - pct) / pace)));
 
   // curve: at most about 60 points, always with the first, the last and the current day
-  const days = [...plan.flatMap(p => [p.start ?? p.due, p.due]), ...snapshots.map(s => s.day), day].sort();
   const curve = [];
-  if (plan.length) {
+  if (plan.length && withCurve) {
+    const days = [...plan.flatMap(p => [p.start ?? p.due, p.due]), ...snapshots.map(s => s.day), day].sort();
     const first = days[0], last = days.at(-1), step = Math.max(1, Math.ceil(daysBetween(first, last) / 60));
     const at = new Set([day, last]);
     for (let d = first; d <= last; d = addDays(d, step)) at.add(d);

@@ -14,6 +14,7 @@ import branding from './routes/branding.js';
 import calendar from './routes/calendar.js';
 import chat from './routes/chat.js';
 import chatAdmin from './routes/chatadmin.js';
+import dashboard from './routes/dashboard.js';
 import email from './routes/email.js';
 import me from './routes/me.js';
 import permissions from './routes/permissions.js';
@@ -46,6 +47,7 @@ export function createApp() {
   api.use('/branding', branding);
   api.use(requireAuth);                                 // everything below needs a complete sign-in
   api.use('/projects', projects);
+  api.use('/dashboard', dashboard);
   api.use('/me', me);
   api.use('/chat', chat);
   api.use('/chat-admin', chatAdmin);

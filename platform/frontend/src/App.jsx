@@ -6,6 +6,7 @@ import Shell from './components/Shell.jsx';
 import Live from './lib/live.jsx';
 import Admin from './pages/admin/Admin.jsx';
 import Chat from './pages/Chat.jsx';
+import Dashboard from './pages/Dashboard.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import { MyTasks, Notifications } from './pages/Mine.jsx';
 import Profile, { ChangePassword } from './pages/Profile.jsx';
@@ -31,6 +32,7 @@ export default function App() {
       <Live userId={s.user.id} />
       <Shell>
         <Routes>
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/projects" element={<Projects />} />
           <Route path="/projects/:id/*" element={<Project />} />
           {s.user.is_system_admin && <Route path="/admin/*" element={<Admin />} />}
