@@ -30,6 +30,9 @@ export const authLimiter = limiter(15 * 60_000, config.security.loginIpRateLimit
 export const apiLimiter = limiter(60_000, config.security.apiRateLimit,
   req => (req.user ? 'u:' + req.user.id : ipKeyGenerator(req.ip)), 'too_many_requests');
 
+// Every pause while typing may be a search. A fifth of all requests: 120 a minute unless it is set otherwise.
+export const searchLimiter = limiter(60_000, Math.ceil(config.security.apiRateLimit / 5), req => 'u:' + req.user.id, 'too_many_requests');
+
 export function accessLog(req, res, next) {
   const t0 = performance.now();
   res.on('finish', () => logger.info({ method: req.method, path: req.originalUrl.split('?')[0], status: res.statusCode,
@@ -47,13 +50,13 @@ export async function errorHandler(err, req, res, next) {
   if (err instanceof HttpError) {
     if (err.status === 403 && req.user) {
       await logAuth(req, { user: req.user, event: 'access_denied', success: false,
-        detail: { method: req.method, path: req.originalUrl.slice(0, 200), code: err.code, ...err.extra } })
+        detail: { method: req.method, path: req.originalUrl.split('?')[0].slice(0, 200), code: err.code, ...err.extra } })
         .catch(e => logger.error({ err: e.message }, 'auth_log write failed'));
     }
     return res.status(err.status).json({ error: err.code, ...err.extra });
   }
   if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'payload_too_large' });
   if (err?.type && err.status >= 400 && err.status < 500) return res.status(400).json({ error: 'invalid_request' });
-  logger.error({ err: err?.message, stack: err?.stack, path: req.originalUrl }, 'request failed');
+  logger.error({ err: err?.message, stack: err?.stack, path: req.originalUrl.split('?')[0] }, 'request failed');
   res.status(500).json({ error: 'server_error' });
 }

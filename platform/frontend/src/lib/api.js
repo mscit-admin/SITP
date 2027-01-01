@@ -2,10 +2,10 @@
 let onSignedOut = () => {};
 export const setSignedOutHandler = fn => { onSignedOut = fn; };
 
-async function request(method, url, body) {
+async function request(method, url, body, signal) {
   let res;
   try {
-    res = await fetch('/api' + url, { method, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body),
+    res = await fetch('/api' + url, { method, signal, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body),
       headers: { 'X-Requested-With': 'pmp', ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) } });
   } catch {
     throw Object.assign(new Error('network'), { code: 'network', status: 0 });
@@ -18,7 +18,7 @@ async function request(method, url, body) {
   return data;
 }
 export const api = {
-  get: url => request('GET', url),
+  get: (url, signal) => request('GET', url, undefined, signal),
   post: (url, body = {}) => request('POST', url, body),
   put: (url, body) => request('PUT', url, body),
   patch: (url, body) => request('PATCH', url, body),

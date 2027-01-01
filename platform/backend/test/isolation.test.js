@@ -92,6 +92,8 @@ test('lists, search and audit show only one\'s own project', async () => {
     const list = (await c.get('/projects')).data.projects;
     assert.deepEqual(list.map(p => p.code), [code], who);
     const own = code === 'A1' ? A : B;
+    const found = JSON.stringify((await c.get('/search?q=' + other)).data);      // every text of a project has its code in it
+    assert.ok(found.startsWith('{"results":') && !found.includes('"id"'), `${who} search`);
     for (const path of ['', '/tasks', '/tasks?q=secret', '/schedule', '/plan', '/audit', '/members']) {
       const r = await c.get(own.url + path);
       assert.ok(!JSON.stringify(r.data).toLowerCase().includes(`secret-${other}`) && !JSON.stringify(r.data).includes(`${other}-`), `${who} ${path}`);

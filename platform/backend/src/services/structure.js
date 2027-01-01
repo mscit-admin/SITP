@@ -117,9 +117,10 @@ const TASK_FROM = `FROM tasks t
 
 export const PRIORITIES = ['urgent', 'high', 'normal', 'low'], TYPES = ['task', 'feature', 'bug', 'improvement'];
 // "ERP-125", "erp-125" or "125", also in Arabic digits → 125; null: not a number of this project
+export const numberOf = search => { const m = /^(?:(.+)-)?(\d{1,9})$/.exec(search.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)); return m && { prefix: m[1], n: Number(m[2]) }; };
 export function numberIn(search, code) {
-  const [, prefix, n] = /^(?:(.+)-)?(\d{1,9})$/.exec(search.replace(/[٠-٩]/g, d => d.charCodeAt(0) - 0x660)) ?? [];
-  return n && (prefix === undefined || prefix.toUpperCase() === code) ? Number(n) : null;
+  const { prefix, n } = numberOf(search) ?? {};
+  return n !== undefined && (prefix === undefined || prefix.toUpperCase() === code) ? n : null;
 }
 
 export async function listTasks(db, projectId, { number, componentId, groupId, search, code, testStatus, reviewStatus, priority, type, labelId, assigneeId, schedule, archived, sort, limit, offset }) {

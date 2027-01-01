@@ -18,6 +18,7 @@ import email from './routes/email.js';
 import me from './routes/me.js';
 import permissions from './routes/permissions.js';
 import projects from './routes/projects.js';
+import search from './routes/search.js';
 import security from './routes/security.js';
 import system from './routes/system.js';
 import userImport from './routes/userimport.js';
@@ -47,6 +48,7 @@ export function createApp() {
   api.use(requireAuth);                                 // everything below needs a complete sign-in
   api.use('/projects', projects);
   api.use('/me', me);
+  api.use('/search', search);
   api.use('/chat', chat);
   api.use('/chat-admin', chatAdmin);
   api.use('/calendar', calendar);

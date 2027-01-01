@@ -39,16 +39,16 @@ const THREAD_UNREAD = unread('x.thread_id = d.id', 'coalesce(r.last_id, 0)', `'-
 // message of every channel (170 ms with 200,000). Without that plan it reads the index from its end and stops (6 ms).
 const counting = fn => tx(async db => { await db.query('SET LOCAL enable_bitmapscan = off'); return fn(db); });
 // $1 the person, $2 whether a system administrator, $3 the roles with chat.use
-const MY_CHANNELS = `FROM channels c JOIN projects p ON p.id = c.project_id
+export const MY_CHANNELS = `FROM channels c JOIN projects p ON p.id = c.project_id
   LEFT JOIN project_members pm ON pm.project_id = c.project_id AND pm.user_id = $1
   LEFT JOIN chat_reads r ON r.user_id = $1 AND r.channel_id = c.id
   WHERE ($2 OR pm.role = ANY($3))`;
-const MY_THREADS = `FROM direct_threads d LEFT JOIN chat_reads r ON r.user_id = $1 AND r.thread_id = d.id`;
+export const MY_THREADS = `FROM direct_threads d LEFT JOIN chat_reads r ON r.user_id = $1 AND r.thread_id = d.id`;
 
 // SQL: user `u` has the access to the project of private channel `g` that it needs, if it has one; roles: a parameter
 export const IN_PROJECT = (admin, userId, roles) => `(g.project_id IS NULL OR ${admin} OR EXISTS (SELECT 1 FROM project_members k WHERE k.project_id = g.project_id AND k.user_id = ${userId} AND k.role = ANY(${roles})))`;
 // the same parameters as MY_CHANNELS
-const MY_GROUPS = `FROM chat_group_members gm JOIN chat_groups g ON g.id = gm.group_id LEFT JOIN projects p ON p.id = g.project_id
+export const MY_GROUPS = `FROM chat_group_members gm JOIN chat_groups g ON g.id = gm.group_id LEFT JOIN projects p ON p.id = g.project_id
   LEFT JOIN chat_reads r ON r.user_id = $1 AND r.group_id = g.id WHERE gm.user_id = $1 AND ${IN_PROJECT('$2', '$1', '$3')}`;
 
 // The number on the badge: without muted and archived conversations.
