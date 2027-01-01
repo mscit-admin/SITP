@@ -34,6 +34,12 @@ export async function addItem(db, projectId, taskId, text) {
   return shown(pick(await listed(db, projectId, taskId), id));
 }
 
+// The whole list of a task that has just been made.
+export async function firstItems(db, projectId, taskId, texts) {
+  if (texts.length > MAX_ITEMS) throw conflict('checklist_full', { max: MAX_ITEMS });
+  await db.query('INSERT INTO checklist_items(project_id, task_id, text, sort) SELECT $1, $2, x.text, x.at - 1 FROM unnest($3::text[]) WITH ORDINALITY x(text, at)', [projectId, taskId, texts]);
+}
+
 // → { item, change } with change = { before, after } for the audit trail, null when all was so already (ticked twice)
 export async function changeItem(db, projectId, taskId, itemId, userId, { text, done, move }) {
   const items = await listed(db, projectId, taskId), old = pick(items, itemId), at = items.indexOf(old), to = at + { up: -1, down: 1 }[move];

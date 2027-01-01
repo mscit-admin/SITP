@@ -35,7 +35,7 @@ after(() => t.stop());
 
 test('a project of others answers exactly like one that does not exist, on every route', async () => {
   const c = people['b1-mgr'];
-  const routes = [['GET', ''], ['PATCH', '', { name_en: 'x' }], ['GET', '/audit'], ['GET', '/members'], ['GET', '/members/candidates?q=a1'],
+  const routes = [['GET', ''], ['PATCH', '', { name_en: 'x' }], ['POST', '/copy', { code: 'X1', name_ar: 'x', name_en: 'x' }], ['GET', '/audit'], ['GET', '/members'], ['GET', '/members/candidates?q=a1'],
     ['POST', '/members', { user_id: B.mgr, role: 'member' }], ['PATCH', `/members/${A.mgr}`, { role: 'member' }], ['DELETE', `/members/${A.mgr}`],
     ['GET', '/tasks'], ['PATCH', `/tasks/${A.task.id}`, { percent: 5, version: 1 }], ['GET', `/tasks/${A.task.id}/notes`], ['POST', `/tasks/${A.task.id}/notes`, { text: 'x' }],
     ...[['groups', A.group], ['components', A.comp], ['tasks', A.task], ['milestones', A.milestone]].flatMap(([k, x]) => [['POST', '/' + k, {}],

@@ -1,0 +1,2 @@
+.cpp > .check { display: flex; } .cpp > p { margin-block-end: .3rem; } .cpp .cpp-sub { display: block; margin-inline-start: 1.5rem; }
+.cpp-done { margin-block-end: 1rem; } .cpp-done ul { list-style: none; display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; margin: .5rem 0 0; padding: 0; } .cpp-done p { margin: .5rem 0 0; }

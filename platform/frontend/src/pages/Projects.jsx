@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { CopyProject } from '../components/CopyProject.jsx';
 import { Bar, Dialog, Form, Input, Loaded, Pct, ProjectStatus, Tag, useLoad } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
 import { api } from '../lib/api.js';
@@ -8,11 +9,11 @@ import { useSession } from '../lib/session.jsx';
 export default function Projects() {
   const { t, nm, day } = useI18n();
   const { user, refresh } = useSession();
-  const [adding, setAdding] = useState(false), navigate = useNavigate();
+  const [adding, setAdding] = useState(false), [copying, setCopying] = useState(false), navigate = useNavigate();
   const list = useLoad(() => api.get('/projects'), []);
   return (
     <>
-      <div className="head"><h1>{t('projects')}</h1>{user.is_system_admin && <button className="btn primary" onClick={() => setAdding(true)}>{t('new_project')}</button>}</div>
+      <div className="head"><h1>{t('projects')}</h1>{user.is_system_admin && <>{list.data?.projects.length > 0 && <button className="btn" onClick={() => setCopying(true)}>{t('cpp_open')}</button>}<button className="btn primary" onClick={() => setAdding(true)}>{t('new_project')}</button></>}</div>
       <Loaded state={list}>{({ projects }) => (projects.length ? (
         <ul className="projects">{projects.map(p => (
           <li key={p.id}><Link to={`/projects/${p.id}`} className={'card project' + (p.status === 'archived' ? ' dim' : '')}>
@@ -26,6 +27,7 @@ export default function Projects() {
         ))}</ul>
       ) : <div className="empty"><h2>{t('no_projects')}</h2><p className="muted">{t(user.is_system_admin ? 'no_projects_admin' : 'no_projects_user')}</p></div>)}</Loaded>
       {adding && <Dialog title={t('new_project')} onClose={() => setAdding(false)}><NewProject onCancel={() => setAdding(false)} onDone={p => { if (!user.dashboard) refresh(); navigate(`/projects/${p.id}`); }} /></Dialog>}
+      {copying && <CopyProject projects={list.data.projects} onClose={() => setCopying(false)} onLate={list.reload} />}
     </>
   );
 }

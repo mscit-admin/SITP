@@ -10,25 +10,28 @@ const PATHS = { group: 'groups', component: 'components', task: 'tasks' };
 const PARENT = { component: 'group_id', task: 'component_id' };
 export const itemUrl = (p, level, id) => `${p.url}/${PATHS[level]}${id ? '/' + id : ''}`;
 
-// Adds (item without id) or edits a group, component or task. parents: [id, name] choices of the level above.
+// Adds (item without id) or edits a group, component or task; a copied task (components/CopyTask.jsx) is an added one with values,
+// its checklist (texts) and the title of the form. onSaved(what the server answered). parents: [id, name] choices of the level above.
 export default function ItemForm({ p, level, item, parents, people = [], onClose, onSaved }) {
   const { t, nm } = useI18n(), { show } = useToast();
   const name = level === 'task' ? 'title' : 'name', key = PARENT[level];
   const [f, set] = useState({ [name + '_ar']: item[name + '_ar'] ?? '', [name + '_en']: item[name + '_en'] ?? '', weight: item.weight ?? 1, sort: item.sort ?? 0,
     ...(level === 'task' ? { description: item.description ?? '', assignee_id: item.assignee_id ?? '', planned_start: item.planned_start ?? '', planned_due: item.planned_due ?? '', effort_hours: item.effort_hours ?? '', priority: item.priority ?? 'normal', type: item.type ?? 'task',
       ...(item.id ? { actual_start: item.actual_start ?? '', actual_done: item.actual_done ?? '' } : {}) } : {}), ...(key ? { [key]: item[key] } : {}) });
-  const [deps, setDeps] = useState(item.depends_on ?? []), [labels, setLabels] = useState(item.labels ?? []);
+  const [deps, setDeps] = useState(item.depends_on ?? []), [labels, setLabels] = useState(item.labels ?? []), [items, setItems] = useState(item.checklist?.join('\n'));
   const on = k => v => set({ ...f, [k]: v });
-  const ids = ls => ls.map(l => l.id).sort((a, b) => a - b), relabelled = String(ids(labels)) !== String(ids(item.labels ?? []));
+  const ids = ls => ls.map(l => l.id).sort((a, b) => a - b), relabelled = String(ids(labels)) !== String(ids(item.id ? item.labels ?? [] : []));
   const save = async () => {
     const body = { ...f, weight: Number(f.weight), sort: Number(f.sort), ...(key ? { [key]: Number(f[key]) } : {}),
       ...(level === 'task' ? { assignee_id: Number(f.assignee_id) || null, effort_hours: f.effort_hours === '' ? null : Number(f.effort_hours), depends_on: deps.map(d => d.id), ...(relabelled ? { labels: ids(labels) } : {}) } : {}) };
-    if (!item.id) await api.post(itemUrl(p, level), body);
+    if (items !== undefined) body.checklist = items.split('\n').map(x => x.trim()).filter(Boolean);
+    let saved;
+    if (!item.id) saved = await api.post(itemUrl(p, level), body);
     else { const r = await api.patch(itemUrl(p, level, item.id), level === 'task' ? { ...body, version: item.version } : body); if (r.pending) show(savedText(t, r)); }
-    await onSaved();
+    await onSaved(saved);
   };
   return (
-    <Dialog title={item.id ? `${t('edit')}: ${nm(item, name)}` : t('add_to', { name: p.level(level) })} onClose={onClose}>
+    <Dialog title={item.formTitle ?? (item.id ? `${t('edit')}: ${nm(item, name)}` : t('add_to', { name: p.level(level) }))} onClose={onClose}>
       <Form onSubmit={save} onCancel={onClose}>
         <Input label={t(name + '_ar')} dir="rtl" required value={f[name + '_ar']} onChange={on(name + '_ar')} />
         <Input label={t(name + '_en')} dir="ltr" required value={f[name + '_en']} onChange={on(name + '_en')} />
@@ -48,7 +51,8 @@ export default function ItemForm({ p, level, item, parents, people = [], onClose
             {item.id && <Input label={t('actual_done')} type="date" value={f.actual_done} onChange={on('actual_done')} />}
           </div>
           <Dependencies p={p} self={item.id} value={deps} onChange={setDeps} />
-          <Input label={t('effort_hours')} type="number" min={0} max={100000} step="0.1" value={f.effort_hours} onChange={on('effort_hours')} /></>}
+          <Input label={t('effort_hours')} type="number" min={0} max={100000} step="0.1" value={f.effort_hours} onChange={on('effort_hours')} />
+          {items !== undefined && <Area label={`${t('chk_title')} (${t('ct_lines')})`} dir="auto" value={items} onChange={setItems} />}</>}
         <div className="two-col tight">
           <Input label={t('weight')} hint={t('weight_hint')} type="number" min={0} max={100000} step="0.01" required value={f.weight} onChange={on('weight')} />
           <Input label={t('sort')} type="number" min={-100000} max={100000} step={1} required value={f.sort} onChange={on('sort')} />
