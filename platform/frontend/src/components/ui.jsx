@@ -29,8 +29,9 @@ export const useToast = () => useContext(ToastCtx);
 export function ToastProvider({ children }) {
   const { t, errText } = useI18n();
   const [msg, setMsg] = useState(null);
-  useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), msg.bad ? 7000 : 2500); return () => clearTimeout(id); }, [msg]);
-  const show = useCallback((text, bad = false) => setMsg({ text, bad }), []);
+  useEffect(() => { if (!msg) return; const id = setTimeout(() => setMsg(null), msg.action ? 10_000 : msg.bad ? 7000 : 2500); return () => clearTimeout(id); }, [msg]);
+  // action: { label, run }: a button in the message
+  const show = useCallback((text, bad = false, action = null) => setMsg({ text, bad, action }), []);
   // attempt(fn): runs a change, shows its error; → its result (true when it has none), or null after an error
   const attempt = async (fn, done = t('saved')) => {
     try { const r = await fn(); if (done) show(done); return r ?? true; } catch (e) { show(errText(e), true); return null; }
@@ -38,7 +39,7 @@ export function ToastProvider({ children }) {
   return (
     <ToastCtx.Provider value={{ show, attempt }}>
       {children}
-      <div className="toast-area" role="status">{msg && <div className={'toast' + (msg.bad ? ' bad' : '')}>{msg.text}</div>}</div>
+      <div className="toast-area" role="status">{msg && <div className={'toast' + (msg.bad ? ' bad' : '')}>{msg.text}{msg.action && <button type="button" onClick={() => { setMsg(null); msg.action.run(); }}>{msg.action.label}</button>}</div>}</div>
     </ToastCtx.Provider>
   );
 }

@@ -6,13 +6,10 @@ import { columnOf, columnsOf, revisionOf } from './columns.js';
 import { criticalPath } from './critical.js';
 import { labelsByTask } from './labels.js';
 import { milestoneSchedule, taskSchedule } from './schedule.js';
+import { datesConflict } from './shift.js';
 import { LIVE_TASKS } from './structure.js';
 
-// The dates contradict the dependency: the task is planned to start (or, without a start, to end) too early.
-export function datesConflict(task, before) {
-  if (before.percent === 100 || task.percent === 100 || !before.planned_due) return false;
-  return task.planned_start ? task.planned_start <= before.planned_due : !!task.planned_due && task.planned_due < before.planned_due;
-}
+export { datesConflict };
 
 const LOCK = 7203013;
 // Replaces what a task depends on. Dependencies on archived tasks are not shown to the user, so they stay.
@@ -33,6 +30,12 @@ export async function setDependencies(db, projectId, taskId, ids) {
   await db.query('INSERT INTO task_dependencies(project_id, task_id, depends_on_id) SELECT $1, $2, unnest($3::int[])', [projectId, taskId, ids]);
   return { before: { depends_on: old.map(x => x.title_ar) }, after: { depends_on: now.map(x => x.title_ar) } };
 }
+
+// The live tasks with their dates and the dependencies, as services/shift.js takes them
+export const datesOf = async (db, projectId) => ({
+  tasks: (await db.query(`SELECT t.id, t.version, t.percent, t.planned_start, t.planned_due ${LIVE_TASKS} AND t.project_id = $1`, [projectId])).rows,
+  dependencies: (await db.query('SELECT task_id, depends_on_id FROM task_dependencies WHERE project_id = $1', [projectId])).rows,
+});
 
 // Live tasks with their column, schedule state and dependencies; milestones; days off.
 export async function planOf(db, projectId) {

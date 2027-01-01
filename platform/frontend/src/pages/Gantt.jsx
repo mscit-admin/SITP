@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { EDGES, useGanttDrag, width as widthOf } from '../components/ganttDrag.js';
 import ItemForm from '../components/ItemForm.jsx';
+import { PendingMark } from '../components/Requests.jsx';
 import { Priority, taskUrl, TypeTag } from '../components/TaskBits.jsx';
 import { Filter, Loaded, Pct, Schedule, Waiting, useLoad } from '../components/ui.jsx';
 import { useI18n } from '../i18n/index.jsx';
@@ -10,6 +12,7 @@ import { withCurrent } from './Tasks.jsx';
 
 const ZOOM = { day: 26, week: 9, month: 3 };             // pixels per day
 const ROW = 34, HEAD = 46, PATH = 'pmp.gantt.critical';
+const KEYS = { move: '\u2066Alt + ←/→\u2069', end: '\u2066Alt + Shift + ←/→\u2069', save: 'Enter', cancel: 'Esc', undo: '\u2066Ctrl + Z\u2069' };
 const num = d => Date.parse(d + 'T00:00:00Z') / 86_400_000;
 const iso = n => new Date(n * 86_400_000).toISOString().slice(0, 10);
 
@@ -32,9 +35,10 @@ function Chart({ p, d, reload }) {
   const flip = () => { setPath(!path); try { localStorage.setItem(PATH, path ? '' : '1'); } catch { /* private mode */ } };
   const cp = d.critical_path, onPath = t(cp.links ? 'cp_on' : 'cp_decides');
   const slackOf = z => (path && z.path ? (z.path.critical ? onPath : t('cp_slack', { n: z.path.slack })) : null);
-  const box = useRef(null);
+  const box = useRef(null), when = useRef(null), say = useRef(null), hint = useId();
   const px = ZOOM[zoom], from = span[0] - 7, days = span[1] - from + 15, x = n => (n - from) * px, width = days * px;
   const edit = p.can('structure.edit') && p.editable;
+  const drag = useGanttDrag({ p, d, px, box, label: when, say, reload }), stones = p.can('time.set') && p.editable;
   const members = useLoad(() => (edit ? api.get(p.url + '/members') : Promise.resolve({ members: [] })), [p.url, edit]);
   const people = (members.data?.members ?? []).filter(m => m.is_active && ['manager', 'member'].includes(m.role)).map(m => [m.user_id, m.full_name]);
   const groups = p.groups.filter(g => !g.archived_at), components = groups.flatMap(g => g.components.filter(c => !c.archived_at).map(c => [c.id, `${nm(g)} › ${nm(c)}`]));
@@ -75,6 +79,7 @@ function Chart({ p, d, reload }) {
         <div className="seg" role="group" aria-label={t('zoom')}>{Object.keys(ZOOM).map(z => <button key={z} className="btn" aria-pressed={zoom === z} onClick={() => setZoom(z)}>{t('zoom_' + z)}</button>)}</div>
         <button className="btn" onClick={goToday}>{t('go_today')}</button>
         <div className="seg"><button className="btn" aria-pressed={path} onClick={flip}>{t('cp')}</button></div>
+        {edit && <div className="seg"><button className="btn" aria-pressed={drag.followers} title={t('gd_followers_hint')} onClick={drag.flip}>{t('gd_followers')}</button></div>}
         <Filter label={t('assignee')} value={who} onChange={setWho} options={[['me', t('mine')], ['none', t('unassigned')], ...new Map(d.tasks.filter(z => z.assignee_id).map(z => [z.assignee_id, z.assignee_name]))]} />
         <ul className="legend push"><li><i className="g done" />{t('s_done')}</li><li><i className="g" />{t('s_on_track')}</li><li><i className="g at_risk" />{t('s_at_risk')}</li><li><i className="g overdue" />{t('s_overdue')}</li>{path && cp.end && <li><i className="g critical" />{onPath}</li>}</ul>
       </div>
@@ -96,9 +101,13 @@ function Chart({ p, d, reload }) {
             {rows.map((r, i) => {
               if (r.head) return null;
               const z = r.task ?? r.milestone, over = { onPointerEnter: () => setTip(r.key), onPointerLeave: () => setTip(null), onFocus: () => setTip(r.key), onBlur: () => setTip(null) };
-              if (r.milestone) return <span key={r.key} role="img" tabIndex={0} aria-label={`${nm(z)}, ${day(z.due_date)}`} className={'g-stone ' + z.schedule.state} style={{ insetInlineStart: x(num(z.due_date)) + px / 2 - 8, insetBlockStart: i * ROW + ROW / 2 - 8 }} {...over} />;
-              return <button key={r.key} className={`g-bar ${z.schedule.state}${edit ? '' : ' fixed'}${z.path?.critical ? ' critical' : ''}`} aria-label={label(z)} onClick={() => edit && setForm(z)} {...over}
-                style={{ insetInlineStart: x(start(z)), insetBlockStart: i * ROW + 8, inlineSize: Math.max((num(z.planned_due) - start(z) + 1) * px - 2, 6) }}><i style={{ inlineSize: z.percent + '%' }} /></button>;
+              if (r.milestone) {
+                const can = stones && !z.done_date, Stone = can ? 'button' : 'span';
+                return <Stone key={r.key} {...(can ? { ...drag.props(z, true), 'aria-describedby': hint } : { role: 'img', tabIndex: 0 })} aria-label={`${nm(z)}, ${day(z.due_date)}`} className={`g-stone ${z.schedule.state}${can ? ' can' : ''}`} style={{ insetInlineStart: x(num(z.due_date)) + px / 2 - 8, insetBlockStart: i * ROW + ROW / 2 - 8 }} {...over} />;
+              }
+              const can = edit && z.percent < 100, w = widthOf(z.planned_start ?? z.planned_due, z.planned_due, px);
+              return <button key={r.key} data-task={z.id} className={`g-bar ${z.schedule.state}${edit ? '' : ' fixed'}${can ? ' can' : ''}${z.path?.critical ? ' critical' : ''}`} aria-label={label(z)} onClick={() => edit && !drag.moved() && setForm(z)} {...over} {...(can ? { ...drag.props(z), 'aria-describedby': hint } : {})}
+                style={{ insetInlineStart: x(start(z)), insetBlockStart: i * ROW + 8, inlineSize: w }}><i style={{ inlineSize: z.percent + '%' }} />{can && z.planned_start && w >= EDGES && <><b className="g-edge" /><b className="g-edge end" /></>}</button>;
             })}
             {rows.map((r, i) => {
               if (r.key !== tip) return null;
@@ -107,11 +116,14 @@ function Chart({ p, d, reload }) {
                 <strong>{nm(z, r.task ? 'title' : 'name')}</strong>
                 {r.task && <span className="t-meta"><bdi className="code" dir="ltr">{p.project.code}-{z.number}</bdi><TypeTag value={z.type} /><Priority value={z.priority} /></span>}
                 {r.task ? <><span><Pct value={z.percent} /> · <bdi>{z.assignee_name ?? t('unassigned')}</bdi></span><span className="muted">{z.planned_start ? day(z.planned_start) : t('no_start')} – {day(z.planned_due)}</span>{slackOf(z) && <span>{slackOf(z)}</span>}{path && z.path?.end && z.path.end !== z.planned_due && <span className="muted">{t('cp_task_end', { day: day(z.path.end) })}</span>}</> : <span className="muted">{day(z.due_date)}</span>}
-                <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span></div>;
+                <span><Schedule s={z.schedule} milestone={!r.task} /> {r.task && <Waiting n={z.waiting} />}</span>{r.task && <PendingMark p={p} items={z.pending} />}</div>;
             })}
           </div>
         </div>
       </div>
+      <div className="g-when" ref={when} aria-hidden="true" hidden><strong /><span /></div>
+      <div className="g-say" ref={say} role="status" />
+      {(edit || stones) && <p className="muted small g-note">{edit && t('gd_mouse')} <span id={hint} className="g-keys">{t('gd_keys', KEYS)}</span></p>}
       {undated > 0 && <p className="muted small g-note"><Link to={`/projects/${p.id}/tasks?schedule=no_date`}>{t('gantt_undated', { n: undated })}</Link></p>}
       {form && <ItemForm p={p} level="task" item={form} parents={components} people={withCurrent(people, form)} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await Promise.all([reload(), p.reload()]); }} />}
     </>

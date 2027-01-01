@@ -9,10 +9,11 @@ import { RULES } from '../services/filters.js';
 import { lockLabels, MAX as MAX_LABELS, setLabels } from '../services/labels.js';
 import { audit } from '../services/logs.js';
 import { planOf, setDependencies } from '../services/plan.js';
+import { moveDates, restoreDates, MAX as MAX_SHIFT } from '../services/reschedule.js';
 import { changeTasks, withPending } from '../services/requests.js';
 import { addNote, create, labelOf, listNotes, listTasks, PRIORITIES, REVIEW, scheduleOf, setArchived, TEST, TYPES, update } from '../services/structure.js';
 import { newsTx } from '../services/watch.js';
-import { bad, date, forbidden, id, idParam, integer, notFound, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
+import { bad, bool, date, forbidden, id, idParam, integer, notFound, number, oneOf, parse, requiredDate, str, text } from '../utils/http.js';
 
 const r = Router();
 
@@ -129,6 +130,27 @@ r.post('/tasks/plan', need('structure.edit'), async (req, res) => {
   const { pending, done } = await newsTx(req, (db, news) => changeTasks(db, req, news, task_ids.map(task => ({ task, fields, add_label }))));
   if (pending) return res.status(pending.length ? 202 : 200).json({ changed: 0, pending: pending.length });
   res.json({ changed: done.filter(d => d.after).length });
+});
+
+// Gantt chart: new dates for one task, and for those that wait for it as far as they have to give way (services/shift.js).
+// stamp: what the person saw would happen; if it is no longer that, nothing changes. `undo` goes back to the route below.
+const moved = (res, { pending, done }, undo) => (pending ? res.status(pending.length ? 202 : 200).json({ changed: 0, pending: pending.length })
+  : res.json({ changed: done.filter(d => d.after).length, ...undo?.(done) }));
+r.post('/tasks/shift', need('structure.edit'), async (req, res) => {
+  const b = parse(req.body, { task_id: id, version: integer(1, 2147483647), planned_start: requiredDate, planned_due: requiredDate, followers: bool, stamp: text(20) },
+    { required: ['task_id', 'version', 'followers', 'stamp'] });
+  if (!b.planned_start && !b.planned_due) throw bad('nothing_to_change');
+  moved(res, await newsTx(req, (db, news) => moveDates(db, req, news, b)),
+    done => ({ undo: done.filter(d => d.after).map(({ row, before }) => [row.id, row.version, ...['planned_start', 'planned_due'].map(k => (k in before ? before[k] : row[k]))]) }));
+});
+// [[id, version, start, due], ...]: exactly these dates again, while no one has changed the tasks since. All or nothing.
+const dateList = (v, f) => {
+  if (!Array.isArray(v) || !v.length || v.length > MAX_SHIFT || v.some(x => !Array.isArray(x) || x.length !== 4) || new Set(v.map(x => x[0])).size !== v.length) throw bad('invalid_field', { field: f });
+  return v.map(([task, version, start, due]) => ({ task: id(task, f), version: integer(1, 2147483647)(version, f), fields: { planned_start: date(start, f), planned_due: date(due, f) } }));
+};
+r.post('/tasks/shift/undo', need('structure.edit'), async (req, res) => {
+  const { tasks } = parse(req.body, { tasks: dateList }, { required: ['tasks'] });
+  moved(res, await newsTx(req, (db, news) => restoreDates(db, req, news, tasks)));
 });
 
 const optId = v => (v === undefined ? undefined : idParam(v));
